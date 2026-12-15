@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Prompter</title>
+<style>
+/* VOICE: ferramenta de gravação; legível no sol, nada sobrando
+   IDEA: o vidro do teleprompter de estúdio por cima da câmera
+   PICTURE: a imagem da câmera cheia, com o texto rolando colado no topo, perto da lente
+   COLOUR and TYPE: preto, branco, verde-limão nos destaques, vermelho só no REC; sans pesada
+   LAYOUT: câmera em tela cheia; texto em cima; controles no polegar embaixo; ajustes numa gaveta */
+:root{color-scheme:dark;--acc:#A6CF3C;--rec:#FF3B30;--ink:#fff;--dim:#9a9a9a;--panel:#0d0d0d;--line:#262626;
+  --fs:34px;--op:.55;--band:34vh}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+button,select,textarea,input{font:inherit;color:inherit}
+button{background:#151515;border:1px solid var(--line);border-radius:14px;min-height:44px;min-width:44px;padding:0 14px;font-size:16px;font-weight:700;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#000;border:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#cam.mirror{transform:scaleX(-1)}
+#band{position:fixed;left:0;right:0;top:0;height:calc(var(--band) + env(safe-area-inset-top));background:rgba(0,0,0,var(--op));z-index:2;overflow:hidden}
+#scroll{position:absolute;inset:0;overflow:hidden}
+#text{padding:calc(env(safe-area-inset-top) + 14px) 20px 70vh;font-size:var(--fs);line-height:1.28;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.9);text-wrap:pretty}
+#text p{margin:0 0 .7em}
+#text p:first-child{color:var(--acc)}
+#line{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);height:0;border-top:2px solid rgba(166,207,60,.55);pointer-events:none}
+#paused{position:absolute;right:10px;bottom:8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
+</style>
+<video id="cam" playsinline muted autoplay></video>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">TEXTO PARADO · TOCA PRA ROLAR</div></div>
+
+<style>
+#hud{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 108px);z-index:3;display:flex;align-items:center;gap:10px;pointer-events:none}
+#recdot{display:none;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:10px;font-weight:800;font-variant-numeric:tabular-nums}
+#recdot::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--rec);animation:blink 1s steps(2) infinite}
+body.rec #recdot{display:flex}
+@keyframes blink{50%{opacity:.2}}
+#miclbl{flex:1;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:10px;font-size:13px;color:#ddd;overflow:hidden}
+#miclbl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{flex:none;width:64px;height:8px;border-radius:4px;background:#333;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--acc)}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.75) 40%)}
+#bar .side{display:flex;gap:8px;align-items:center}
+#bar button{background:rgba(20,20,20,.8)}
+#recbtn{width:78px;height:78px;border-radius:50%;border:4px solid #fff;background:transparent!important;padding:0;display:flex;align-items:center;justify-content:center}
+#recbtn i{width:60px;height:60px;border-radius:50%;background:var(--rec);transition:all .15s}
+body.rec #recbtn i{width:30px;height:30px;border-radius:7px}
+#spdv{font-size:12px;color:#ddd;width:34px;text-align:center;font-weight:800;line-height:1.1}
+body.rec #setbtn,body.rec #flipbtn{opacity:.25;pointer-events:none}
+</style>
+<div id="hud"><div id="recdot">0:00</div><div id="miclbl"><div class="meter"><i id="lvl"></i></div><span id="micname">microfone</span></div></div>
+<div id="bar">
+  <div class="side"><button id="setbtn" aria-label="Ajustes">⚙</button><button id="flipbtn" aria-label="Trocar câmera">🔄</button></div>
+  <button id="recbtn" aria-label="Gravar"><i></i></button>
+  <div class="side"><button id="slow" aria-label="Texto mais devagar">−</button><div id="spdv"></div><button id="fast" aria-label="Texto mais rápido">+</button></div>
+</div>
+<div id="count" style="position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);font-size:42vmin;font-weight:900;color:var(--acc);text-shadow:0 4px 30px #000"></div>
+<div id="toast" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:9;background:#111;border:1px solid #333;border-radius:12px;padding:12px 16px;font-weight:700;display:none;max-width:86vw;text-align:center"></div>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:6;background:var(--panel);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 28px)}
+.sheet h1{font-size:28px;line-height:1.05;margin:0 0 6px}
+.sheet h2{font-size:15px;letter-spacing:.02em;color:var(--acc);margin:22px 0 8px}
+.sheet p,.sheet li{font-size:15px;line-height:1.5;color:#cfcfcf;margin:0 0 8px;max-width:60ch}
+.sheet b{color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > *{flex:1 1 auto}
+select,textarea{width:100%;background:#151515;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
+textarea{min-height:220px;line-height:1.45;resize:vertical}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.seg button.on{background:var(--acc);color:#000;border-color:var(--acc)}
+.rng{display:grid;grid-template-columns:110px minmax(0,1fr) 48px;gap:10px;align-items:center;margin:6px 0;font-size:15px;color:#ddd}
+.rng input{width:100%;accent-color:var(--acc)}
+.rng output{text-align:right;font-variant-numeric:tabular-nums;color:#fff;font-weight:700}
+.bigmeter{height:14px;border-radius:7px;background:#262626;overflow:hidden;margin-top:8px}
+.bigmeter i{display:block;height:100%;width:0;background:var(--acc)}
+.note{font-size:13px;color:var(--dim)}
+.foot{position:sticky;bottom:calc(-1 * (env(safe-area-inset-bottom) + 28px));margin:24px -18px calc(-1 * (env(safe-area-inset-bottom) + 28px));padding:12px 18px calc(env(safe-area-inset-bottom) + 14px);background:var(--panel);border-top:1px solid #1c1c1c}
+.foot button{width:100%;min-height:52px;font-size:17px}
+</style>
+
+<div id="start" class="sheet">
+  <h1>Prompter</h1>
+  <p>Câmera e teleprompter juntos, com o microfone que você escolher. O texto rola colado no topo, perto da câmera da frente, pra você ler olhando pra lente.</p>
+  <h2>Como usar</h2>
+  <ol style="padding-left:20px;margin:0">
+    <li><b>Pluga o microfone</b> (USB-C ou adaptador) antes de abrir a câmera.</li>
+    <li>Toca em <b>Abrir câmera</b> e deixa o Chrome usar câmera e microfone.</li>
+    <li>Em <b>⚙ Ajustes</b>: cola o roteiro, escolhe o microfone e fala nele vendo o medidor pular.</li>
+    <li>Toca no botão vermelho. Conta 3, 2, 1, e o texto começa a rolar junto com a gravação.</li>
+    <li>Toca no texto pra pausar ou continuar a rolagem sem parar de gravar.</li>
+  </ol>
+  <p class="note" style="margin-top:12px">Pra virar app: no menu do Chrome (⋮), toca em "Adicionar à tela inicial".</p>
+  <p id="starterr" class="note" style="color:#ff8a80" hidden></p>
+  <div class="foot"><button id="go" class="pri">Abrir câmera</button></div>
+</div>
+
+<div id="settings" class="sheet" hidden>
+  <h1>Ajustes</h1>
+  <h2>Roteiro</h2>
+  <textarea id="script" spellcheck="false" aria-label="Roteiro"></textarea>
+  <p class="note">Uma linha em branco separa os parágrafos. O primeiro parágrafo (o gancho) aparece em verde.</p>
+
+  <h2>Microfone</h2>
+  <select id="micsel" aria-label="Microfone"></select>
+  <div class="bigmeter"><i id="lvl2"></i></div>
+  <p class="note" id="micinfo" style="margin-top:8px"></p>
+  <p class="note">Fala no microfone e confere se a barra pula. Se o teu não aparece na lista, deixa no padrão: com microfone USB plugado, o Android costuma usar ele sozinho, e o nome aparece embaixo da barra.</p>
+  <div class="seg" style="margin-top:8px"><button id="nsoff">Som puro (mic externo)</button><button id="nson">Reduzir ruído (vento)</button></div>
+
+  <h2>Câmera</h2>
+  <div class="seg"><button data-face="user">Frontal</button><button data-face="environment">Traseira</button></div>
+  <div class="seg" style="margin-top:8px"><button data-q="1080">1080p</button><button data-q="720">720p (arquivo menor)</button></div>
+  <p class="note" id="caminfo" style="margin-top:8px"></p>
+
+  <h2>Texto</h2>
+  <div class="rng"><span>Tamanho</span><input type="range" id="fs" min="20" max="60" step="1"><output id="fsv"></output></div>
+  <div class="rng"><span>Velocidade</span><input type="range" id="spd" min="1" max="12" step="1"><output id="spdv2"></output></div>
+  <div class="rng"><span>Altura</span><input type="range" id="bandh" min="20" max="60" step="1"><output id="bandv"></output></div>
+  <div class="rng"><span>Fundo</span><input type="range" id="op" min="0" max="90" step="5"><output id="opv"></output></div>
+  <div class="foot"><button id="done" class="pri">Pronto</button></div>
+</div>
+
+<div id="review" class="sheet" hidden>
+  <h1 id="revtitle">Take 1</h1>
+  <video id="playback" controls playsinline style="width:100%;max-height:56vh;border-radius:14px;background:#000;margin-top:8px"></video>
+  <p class="note" id="revinfo" style="margin-top:8px"></p>
+  <div class="row" style="margin-top:10px">
+    <button id="save" class="pri">Salvar no celular</button>
+    <button id="share">Compartilhar</button>
+  </div>
+  <p class="note" style="margin-top:10px">O take fica guardado só enquanto o app tá aberto. Salva ou compartilha antes de fechar.</p>
+  <h2>Takes desta sessão</h2>
+  <div id="takes" class="row" style="flex-direction:column;align-items:stretch"></div>
+  <div class="foot"><button id="again">Gravar outro take</button></div>
+</div>
+
+<script>
+{
+const DEFAULT_SCRIPT = `Um dos cadeados que protege suas senhas tem data pra morrer. E tudo começou com uma IA.
+
+No começo do mês, a NSA soltou um alerta pra todo mundo trocar a criptografia correndo.
+
+Por causa de descobertas de empresas de IA. Quais? Não disseram.
+
+Dois dias depois, o Google marcou: 15 de março, o Chrome para de confiar no P-256, um dos cadeados mais usados da internet.
+
+E no dia seguinte veio a resposta.
+
+OpenAI e Anthropic, que são rivais, assinaram um comunicado juntas: foram modelos delas, que nem foram lançados.
+
+E a falha não é nova. Tava na matemática o tempo todo.
+
+Quem achou foi uma IA.`;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S = {script: DEFAULT_SCRIPT, spd: 5, fs: 34, band: 34, op: 55, face: "user", q: "1080", mic: "", ns: false};
+try { Object.assign(S, JSON.parse(localStorage.getItem("prompter-v1") || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem("prompter-v1", JSON.stringify(S)); } catch (e) {} };
+const RANGES = [["fs","fs","fsv",v=>v+"px"],["spd","spd","spdv2",v=>v],["band","bandh","bandv",v=>v+"%"],["op","op","opv",v=>v+"%"]];
+
+let stream = null, actx = null, analyser = null, meterRaf = 0, meterSrc = null, meterSink = null;
+let rec = null, chunks = [], recStart = 0, recTimer = 0, takes = [], cur = null;
+let scrolling = false, sRaf = 0, sLast = 0, sAcc = 0, wakeLock = null;
+
+function toast(msg, ms) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", ms || 2200);
+}
+function applyLook() {
+  const r = document.documentElement.style;
+  r.setProperty("--fs", S.fs + "px"); r.setProperty("--band", S.band + "vh"); r.setProperty("--op", S.op / 100);
+  $("spdv").textContent = "vel " + S.spd;
+  $("text").innerHTML = S.script.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
+}
+function syncSettingsUI() {
+  $("script").value = S.script;
+  RANGES.forEach(([k,id,o,f]) => { $(id).value = S[k]; $(o).textContent = f(S[k]); });
+  document.querySelectorAll("[data-face]").forEach(b => b.classList.toggle("on", b.dataset.face === S.face));
+  document.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("on", b.dataset.q === S.q));
+  $("nsoff").classList.toggle("on", !S.ns); $("nson").classList.toggle("on", S.ns);
+}
+
+/* ---------- câmera e microfone ---------- */
+function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+async function openCam() {
+  stopStream();
+  const big = S.q === "1080";
+  const audio = {echoCancellation: S.ns, noiseSuppression: S.ns, autoGainControl: S.ns, sampleRate: {ideal: 48000}, channelCount: {ideal: 2}};
+  if (S.mic) audio.deviceId = {exact: S.mic};
+  const video = {facingMode: S.face, width: {ideal: big ? 1080 : 720}, height: {ideal: big ? 1920 : 1280}, frameRate: {ideal: 30}};
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video, audio});
+  } catch (e) {
+    if (S.mic && (e.name === "OverconstrainedError" || e.name === "NotFoundError")) {
+      S.mic = ""; save(); toast("Aquele microfone sumiu. Voltei pro padrão.");
+      return openCam();
+    }
+    throw e;
+  }
+  $("cam").srcObject = stream;
+  $("cam").classList.toggle("mirror", S.face === "user");
+  try { await $("cam").play(); } catch (e) {}
+  startMeter();
+  await listMics();
+  describeTracks();
+}
+async function listMics() {
+  let devs = [];
+  try { devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
+  const mics = devs.filter(d => d.kind === "audioinput");
+  const activeId = stream && stream.getAudioTracks()[0] ? stream.getAudioTracks()[0].getSettings().deviceId : "";
+  $("micsel").innerHTML = '<option value="">Padrão do celular</option>' + mics.filter(d => d.deviceId && d.deviceId !== "default").map((d, i) =>
+    '<option value="' + esc(d.deviceId) + '">' + esc(d.label || ("Microfone " + (i + 1))) + (d.deviceId === activeId ? " (em uso)" : "") + "</option>").join("");
+  $("micsel").value = S.mic && [...$("micsel").options].some(o => o.value === S.mic) ? S.mic : "";
+}
+function describeTracks() {
+  const a = stream && stream.getAudioTracks()[0], v = stream && stream.getVideoTracks()[0];
+  const name = a ? (a.label || "microfone") : "sem microfone";
+  $("micname").textContent = name;
+  $("micinfo").textContent = "Gravando com: " + name;
+  if (v) { const s = v.getSettings(); $("caminfo").textContent = "Câmera: " + (s.width || "?") + "×" + (s.height || "?") + (s.frameRate ? " a " + Math.round(s.frameRate) + " fps" : ""); }
+}
+function startMeter() {
+  cancelAnimationFrame(meterRaf);
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    if (meterSrc) { try { meterSrc.disconnect(); } catch (e) {} }
+    meterSrc = actx.createMediaStreamSource(stream);
+    analyser = actx.createAnalyser(); analyser.fftSize = 1024; meterSrc.connect(analyser);
+    if (!meterSink) { meterSink = actx.createGain(); meterSink.gain.value = 0; meterSink.connect(actx.destination); }
+    analyser.connect(meterSink);
+  } catch (e) { analyser = null; return; }
+  const buf = new Float32Array(analyser.fftSize);
+  let shown = 0, lastT = 0, hotUntil = 0;
+  const loop = t => {
+    analyser.getFloatTimeDomainData(buf);
+    let peak = 0; for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+    const db = 20 * Math.log10(peak || 1e-6), pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+    const dt = lastT ? (t - lastT) / 1000 : 0; lastT = t;
+    shown = Math.max(pct, shown - 70 * dt);
+    if (db > -1.5) hotUntil = t + 800;
+    $("lvl").style.width = shown + "%"; $("lvl2").style.width = shown + "%";
+    $("lvl").style.background = $("lvl2").style.background = t < hotUntil ? "#FF3B30" : "";
+    meterRaf = requestAnimationFrame(loop);
+  };
+  meterRaf = requestAnimationFrame(loop);
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener)
+  navigator.mediaDevices.addEventListener("devicechange", () => { if (!stream) return; listMics(); toast("Mudou algo nos microfones. Confere em ⚙ Ajustes."); });
+
+/* ---------- texto rolando ---------- */
+function scrollTick(t) {
+  if (!scrolling) return;
+  if (!sLast) sLast = t;
+  sAcc += (t - sLast) / 1000 * (14 + S.spd * 9); sLast = t;
+  const sc = $("scroll");
+  if (sAcc >= 1) { const d = Math.floor(sAcc); sc.scrollTop += d; sAcc -= d; }
+  if (sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2) { setScroll(false); return; }
+  sRaf = requestAnimationFrame(scrollTick);
+}
+function setScroll(on) {
+  scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0;
+  cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick);
+}
+$("band").onclick = () => setScroll(!scrolling);
+$("slow").onclick = () => { S.spd = Math.max(1, S.spd - 1); save(); $("spdv").textContent = "vel " + S.spd; };
+$("fast").onclick = () => { S.spd = Math.min(12, S.spd + 1); save(); $("spdv").textContent = "vel " + S.spd; };
+
+/* ---------- gravação ---------- */
+function pickMime() {
+  const c = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4",
+             "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  return c.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+}
+function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+async function lockScreen() { try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {} }
+function countdown(cb) {
+  const c = $("count"); let n = 3; c.style.display = "flex"; c.textContent = n;
+  const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); c.style.display = "none"; cb(); } else c.textContent = n; }, 750);
+}
+function startRec() {
+  if (!stream) return;
+  if (!window.MediaRecorder) { toast("Esse navegador não grava vídeo. Usa o Chrome.", 4000); return; }
+  chunks = [];
+  const mime = pickMime(), big = S.q === "1080";
+  try { rec = new MediaRecorder(stream, Object.assign(mime ? {mimeType: mime} : {}, {videoBitsPerSecond: big ? 12e6 : 6e6, audioBitsPerSecond: 192000})); }
+  catch (e) { rec = new MediaRecorder(stream); }
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = finishTake;
+  $("scroll").scrollTop = 0;
+  rec.start(1000); recStart = Date.now();
+  document.body.classList.add("rec"); $("recbtn").setAttribute("aria-label", "Parar");
+  $("recdot").textContent = "0:00";
+  recTimer = setInterval(() => $("recdot").textContent = fmt((Date.now() - recStart) / 1000), 250);
+  lockScreen(); setScroll(true);
+}
+function stopRec() {
+  if (!rec || rec.state === "inactive") return;
+  rec.stop(); clearInterval(recTimer); setScroll(false);
+  document.body.classList.remove("rec"); $("recbtn").setAttribute("aria-label", "Gravar");
+  try { wakeLock && wakeLock.release(); } catch (e) {}
+}
+function finishTake() {
+  const type = (rec.mimeType || chunks[0] && chunks[0].type || "video/webm").split(";")[0];
+  const blob = new Blob(chunks, {type});
+  const ext = type.includes("mp4") ? "mp4" : "webm";
+  const n = takes.length + 1, d = new Date();
+  const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0");
+  const take = {n, blob, ext, url: URL.createObjectURL(blob), name: "take-" + n + "-" + stamp + "." + ext, secs: (Date.now() - recStart) / 1000, saved: false};
+  takes.push(take); showReview(take);
+}
+$("recbtn").onclick = () => {
+  if (rec && rec.state === "recording") { stopRec(); return; }
+  countdown(startRec);
+};
+
+/* ---------- revisão ---------- */
+function showReview(t) {
+  cur = t;
+  $("revtitle").textContent = "Take " + t.n;
+  $("playback").src = t.url;
+  $("revinfo").textContent = fmt(t.secs) + " · " + (t.blob.size / 1048576).toFixed(1) + " MB · ." + t.ext + (t.ext === "webm" ? " (se o editor não abrir, me manda que eu converto)" : "");
+  $("takes").innerHTML = takes.map(x => '<button data-take="' + x.n + '">Take ' + x.n + " · " + fmt(x.secs) + (x.saved ? " · salvo ✓" : "") + "</button>").join("");
+  document.querySelectorAll("[data-take]").forEach(b => b.onclick = () => showReview(takes[+b.dataset.take - 1]));
+  $("review").hidden = false;
+}
+$("save").onclick = () => {
+  const a = document.createElement("a"); a.href = cur.url; a.download = cur.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  cur.saved = true; toast("Salvo em Downloads: " + cur.name, 3000); showReview(cur);
+};
+$("share").onclick = async () => {
+  const file = new File([cur.blob], cur.name, {type: cur.blob.type});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: cur.name}); cur.saved = true; showReview(cur); } catch (e) {}
+  } else toast("Compartilhar não funcionou aqui. Usa Salvar no celular.", 3000);
+};
+$("again").onclick = () => { $("playback").pause(); $("review").hidden = true; $("scroll").scrollTop = 0; setScroll(false); };
+
+/* ---------- ajustes ---------- */
+$("setbtn").onclick = () => { syncSettingsUI(); listMics(); describeTracks(); $("settings").hidden = false; };
+$("script").oninput = e => { S.script = e.target.value; save(); };
+RANGES.forEach(([k,id,o,f]) =>
+  $(id).oninput = e => { S[k] = +e.target.value; $(o).textContent = f(S[k]); save(); applyLook(); });
+$("micsel").onchange = async e => { S.mic = e.target.value; save(); await safeOpen(); };
+$("nsoff").onclick = async () => { S.ns = false; save(); syncSettingsUI(); await safeOpen(); };
+$("nson").onclick = async () => { S.ns = true; save(); syncSettingsUI(); await safeOpen(); };
+document.querySelectorAll("[data-face]").forEach(b => b.onclick = async () => { S.face = b.dataset.face; save(); syncSettingsUI(); await safeOpen(); });
+document.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => { S.q = b.dataset.q; save(); syncSettingsUI(); await safeOpen(); });
+$("flipbtn").onclick = async () => { S.face = S.face === "user" ? "environment" : "user"; save(); await safeOpen(); };
+$("done").onclick = () => { applyLook(); $("scroll").scrollTop = 0; $("settings").hidden = true; };
+async function safeOpen() {
+  try { await openCam(); } catch (e) { toast("Não deu pra abrir: " + (e.message || e.name), 4000); }
+}
+
+/* ---------- início ---------- */
+$("go").onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("starterr").hidden = false; $("starterr").textContent = "Esse navegador não deixa usar a câmera. Abre no Chrome, pelo link https."; return;
+  }
+  try {
+    await openCam();
+    $("start").hidden = true;
+    try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({navigationUI: "hide"}); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  } catch (e) {
+    $("starterr").hidden = false;
+    $("starterr").textContent = e.name === "NotAllowedError" ? "O Chrome bloqueou câmera ou microfone. Toca no cadeado ao lado do endereço → Permissões → libera os dois." : "Erro: " + (e.message || e.name);
+  }
+};
+window.addEventListener("beforeunload", e => { if (takes.some(t => !t.saved)) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("visibilitychange", () => { if (document.hidden && rec && rec.state === "recording") stopRec(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+applyLook(); syncSettingsUI(); setScroll(false);
+}
+</script>
+</body>
+</html>
