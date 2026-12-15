@@ -10,18 +10,18 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Prompter</title>
 <style>
-/* VOICE: ferramenta de gravação; legível no sol, nada sobrando
-   IDEA: o vidro do teleprompter de estúdio por cima da câmera
-   PICTURE: a imagem da câmera cheia, com o texto rolando colado no topo, perto da lente
+/* VOICE: câmera de verdade, legível no sol, nada sobrando
+   IDEA: um Open Camera com o vidro do teleprompter por cima
+   PICTURE: a imagem da câmera, inteira, com o texto colado no topo perto da lente
    COLOUR and TYPE: preto, branco, verde-limão nos destaques, vermelho só no REC; sans pesada
-   LAYOUT: câmera em tela cheia; texto em cima; controles no polegar embaixo; ajustes numa gaveta */
+   LAYOUT: câmera cheia; texto em cima; zoom e REC no polegar; ajustes em abas numa gaveta */
 :root{color-scheme:dark;--acc:#A6CF3C;--rec:#FF3B30;--ink:#fff;--dim:#9a9a9a;--panel:#0d0d0d;--line:#262626;
   --fs:34px;--op:.55;--band:34vh}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none}
 button,select,textarea,input{font:inherit;color:inherit}
 button{background:#151515;border:1px solid var(--line);border-radius:14px;min-height:44px;min-width:44px;padding:0 14px;font-size:16px;font-weight:700;cursor:pointer}
-button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button.pri{background:var(--acc);color:#000;border:0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -30,8 +30,17 @@ button.pri{background:var(--acc);color:#000;border:0}
 <body>
 
 <style>
-#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#cam.fill{object-fit:cover}
 #cam.mirror{transform:scaleX(-1)}
+#ov{position:fixed;z-index:1;pointer-events:auto;touch-action:none}
+#ov .g{position:absolute;background:rgba(255,255,255,.35)}
+#grid,#safe,#lvl3{position:absolute;inset:0;pointer-events:none}
+#safe .s{position:absolute;background:rgba(255,59,48,.18);border:1px dashed rgba(255,120,110,.6)}
+#safe .s span{position:absolute;left:6px;top:4px;font-size:11px;font-weight:800;color:#ffb3ad}
+#lvl3 i{position:absolute;left:25%;right:25%;top:50%;height:2px;background:#fff;box-shadow:0 0 4px #000;transform-origin:50% 50%}
+#lvl3 i.ok{background:var(--acc)}
+#ring{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;border:2px solid var(--acc);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .4s}
 #band{position:fixed;left:0;right:0;top:0;height:calc(var(--band) + env(safe-area-inset-top));background:rgba(0,0,0,var(--op));z-index:2;overflow:hidden}
 #scroll{position:absolute;inset:0;overflow:hidden}
 #text{padding:calc(env(safe-area-inset-top) + 14px) 20px 70vh;font-size:var(--fs);line-height:1.28;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.9);text-wrap:pretty}
@@ -41,17 +50,31 @@ button.pri{background:var(--acc);color:#000;border:0}
 #paused{position:absolute;right:10px;bottom:8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
 </style>
 <video id="cam" playsinline muted autoplay></video>
+<div id="ov">
+  <div id="grid" hidden><i class="g" style="left:33.33%;top:0;bottom:0;width:1px"></i><i class="g" style="left:66.66%;top:0;bottom:0;width:1px"></i><i class="g" style="top:33.33%;left:0;right:0;height:1px"></i><i class="g" style="top:66.66%;left:0;right:0;height:1px"></i></div>
+  <div id="safe" hidden>
+    <div class="s" style="left:0;right:0;top:0;height:10%"><span>topo do Reels</span></div>
+    <div class="s" style="left:0;right:0;bottom:0;height:22%"><span>legenda e @ (aprox.)</span></div>
+    <div class="s" style="right:0;top:45%;bottom:22%;width:15%"><span>botões</span></div>
+  </div>
+  <div id="lvl3" hidden><i></i></div>
+  <div id="ring"></div>
+</div>
 <div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">TEXTO PARADO · TOCA PRA ROLAR</div></div>
 
 <style>
-#hud{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 108px);z-index:3;display:flex;align-items:center;gap:10px;pointer-events:none}
+#zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
+#zoombar button{pointer-events:auto;min-width:48px;min-height:38px;border-radius:19px;padding:0 10px;font-size:14px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18)}
+#zoombar button.on{background:var(--acc);color:#000;border-color:var(--acc)}
+#hud{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 108px);z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none}
 #recdot{display:none;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:10px;font-weight:800;font-variant-numeric:tabular-nums}
 #recdot::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--rec);animation:blink 1s steps(2) infinite}
 body.rec #recdot{display:flex}
 @keyframes blink{50%{opacity:.2}}
-#miclbl{flex:1;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:10px;font-size:13px;color:#ddd;overflow:hidden}
-#miclbl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meter{flex:none;width:64px;height:8px;border-radius:4px;background:#333;overflow:hidden}
+.chip{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:10px;font-size:12px;color:#ddd;white-space:nowrap}
+#miclbl{flex:1;overflow:hidden}
+#miclbl span{overflow:hidden;text-overflow:ellipsis}
+.meter{flex:none;width:58px;height:8px;border-radius:4px;background:#333;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--acc)}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.75) 40%)}
 #bar .side{display:flex;gap:8px;align-items:center}
@@ -60,19 +83,21 @@ body.rec #recdot{display:flex}
 #recbtn i{width:60px;height:60px;border-radius:50%;background:var(--rec);transition:all .15s}
 body.rec #recbtn i{width:30px;height:30px;border-radius:7px}
 #spdv{font-size:12px;color:#ddd;width:34px;text-align:center;font-weight:800;line-height:1.1}
-body.rec #setbtn,body.rec #flipbtn{opacity:.25;pointer-events:none}
+body.rec #setbtn,body.rec #flipbtn,body.rec #probtn{opacity:.25;pointer-events:none}
+body.noprompt #band,body.noprompt .ponly{display:none!important}
 </style>
-<div id="hud"><div id="recdot">0:00</div><div id="miclbl"><div class="meter"><i id="lvl"></i></div><span id="micname">microfone</span></div></div>
+<div id="zoombar" hidden></div>
+<div id="hud"><div id="recdot">0:00</div><div id="miclbl" class="chip"><div class="meter"><i id="lvl"></i></div><span id="micname">microfone</span></div><div id="caminfo2" class="chip"></div></div>
 <div id="bar">
   <div class="side"><button id="setbtn" aria-label="Ajustes">⚙</button><button id="flipbtn" aria-label="Trocar câmera">🔄</button></div>
   <button id="recbtn" aria-label="Gravar"><i></i></button>
-  <div class="side"><button id="slow" aria-label="Texto mais devagar">−</button><div id="spdv"></div><button id="fast" aria-label="Texto mais rápido">+</button></div>
+  <div class="side"><button id="probtn" aria-label="Controles manuais" style="font-size:13px;padding:0 10px">PRO</button><button id="slow" class="ponly" aria-label="Texto mais devagar">−</button><button id="fast" class="ponly" aria-label="Texto mais rápido">+</button></div>
 </div>
 <div id="count" style="position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);font-size:42vmin;font-weight:900;color:var(--acc);text-shadow:0 4px 30px #000"></div>
 <div id="toast" style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:9;background:#111;border:1px solid #333;border-radius:12px;padding:12px 16px;font-weight:700;display:none;max-width:86vw;text-align:center"></div>
 
 <style>
-.sheet{position:fixed;inset:0;z-index:6;background:var(--panel);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 28px)}
+.sheet{position:fixed;inset:0;z-index:6;background:var(--panel);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 28px);touch-action:pan-y}
 .sheet h1{font-size:28px;line-height:1.05;margin:0 0 6px}
 .sheet h2{font-size:15px;letter-spacing:.02em;color:var(--acc);margin:22px 0 8px}
 .sheet p,.sheet li{font-size:15px;line-height:1.5;color:#cfcfcf;margin:0 0 8px;max-width:60ch}
@@ -81,57 +106,107 @@ body.rec #setbtn,body.rec #flipbtn{opacity:.25;pointer-events:none}
 .row > *{flex:1 1 auto}
 select,textarea{width:100%;background:#151515;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
 textarea{min-height:220px;line-height:1.45;resize:vertical}
-.seg{display:flex;gap:6px}.seg button{flex:1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 0;font-size:14px;padding:0 8px}
 .seg button.on{background:var(--acc);color:#000;border-color:var(--acc)}
-.rng{display:grid;grid-template-columns:110px minmax(0,1fr) 48px;gap:10px;align-items:center;margin:6px 0;font-size:15px;color:#ddd}
-.rng input{width:100%;accent-color:var(--acc)}
-.rng output{text-align:right;font-variant-numeric:tabular-nums;color:#fff;font-weight:700}
+.seg button:disabled{opacity:.35}
+.rng{display:grid;grid-template-columns:104px minmax(0,1fr) 62px;gap:10px;align-items:center;margin:8px 0;font-size:15px;color:#ddd}
+.rng input{width:100%;accent-color:var(--acc);height:28px}
+.rng output{text-align:right;font-variant-numeric:tabular-nums;color:#fff;font-weight:700;font-size:14px}
 .bigmeter{height:14px;border-radius:7px;background:#262626;overflow:hidden;margin-top:8px}
 .bigmeter i{display:block;height:100%;width:0;background:var(--acc)}
 .note{font-size:13px;color:var(--dim)}
+.tabs{position:sticky;top:calc(-1 * (env(safe-area-inset-top) + 16px));z-index:2;margin:0 -18px;padding:10px 18px;background:var(--panel);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #1c1c1c}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font-size:14px;min-height:40px;border-radius:20px}
+.tabs button.on{background:var(--acc);color:#000;border-color:var(--acc)}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #1a1a1a;font-size:15px}
+.tog input{width:46px;height:26px;accent-color:var(--acc);flex:none}
 .foot{position:sticky;bottom:calc(-1 * (env(safe-area-inset-bottom) + 28px));margin:24px -18px calc(-1 * (env(safe-area-inset-bottom) + 28px));padding:12px 18px calc(env(safe-area-inset-bottom) + 14px);background:var(--panel);border-top:1px solid #1c1c1c}
 .foot button{width:100%;min-height:52px;font-size:17px}
 </style>
 
 <div id="start" class="sheet">
   <h1>Prompter</h1>
-  <p>Câmera e teleprompter juntos, com o microfone que você escolher. O texto rola colado no topo, perto da câmera da frente, pra você ler olhando pra lente.</p>
+  <p>Câmera, teleprompter e o microfone que você escolher. O texto rola colado no topo, perto da câmera da frente.</p>
   <h2>Como usar</h2>
   <ol style="padding-left:20px;margin:0">
     <li><b>Pluga o microfone</b> (USB-C ou adaptador) antes de abrir a câmera.</li>
-    <li>Toca em <b>Abrir câmera</b> e deixa o Chrome usar câmera e microfone.</li>
-    <li>Em <b>⚙ Ajustes</b>: cola o roteiro, escolhe o microfone e fala nele vendo o medidor pular.</li>
-    <li>Toca no botão vermelho. Conta 3, 2, 1, e o texto começa a rolar junto com a gravação.</li>
-    <li>Toca no texto pra pausar ou continuar a rolagem sem parar de gravar.</li>
+    <li>Toca em <b>Abrir câmera</b> e libera câmera e microfone.</li>
+    <li><b>⚙ Ajustes</b>: câmera, resolução, microfone, roteiro. <b>PRO</b>: zoom, foco, exposição, ISO, balanço de branco.</li>
+    <li>Zoom: <b>pinça com dois dedos</b> na imagem ou os botões 1x/2x. Toque na imagem pra focar ali.</li>
+    <li>Botão vermelho: 3, 2, 1, e o texto rola junto com a gravação. Toca no texto pra pausar a rolagem.</li>
   </ol>
-  <p class="note" style="margin-top:12px">Pra virar app: no menu do Chrome (⋮), toca em "Adicionar à tela inicial".</p>
+  <p class="note" style="margin-top:12px">Pra virar app: menu do Chrome (⋮) → "Adicionar à tela inicial".</p>
   <p id="starterr" class="note" style="color:#ff8a80" hidden></p>
   <div class="foot"><button id="go" class="pri">Abrir câmera</button></div>
 </div>
 
 <div id="settings" class="sheet" hidden>
-  <h1>Ajustes</h1>
-  <h2>Roteiro</h2>
-  <textarea id="script" spellcheck="false" aria-label="Roteiro"></textarea>
-  <p class="note">Uma linha em branco separa os parágrafos. O primeiro parágrafo (o gancho) aparece em verde.</p>
+  <div class="tabs" role="tablist">
+    <button data-tab="cam">Câmera</button><button data-tab="pro">PRO</button><button data-tab="aud">Áudio</button><button data-tab="txt">Texto</button><button data-tab="rec">Gravação</button>
+  </div>
 
-  <h2>Microfone</h2>
-  <select id="micsel" aria-label="Microfone"></select>
-  <div class="bigmeter"><i id="lvl2"></i></div>
-  <p class="note" id="micinfo" style="margin-top:8px"></p>
-  <p class="note">Fala no microfone e confere se a barra pula. Se o teu não aparece na lista, deixa no padrão: com microfone USB plugado, o Android costuma usar ele sozinho, e o nome aparece embaixo da barra.</p>
-  <div class="seg" style="margin-top:8px"><button id="nsoff">Som puro (mic externo)</button><button id="nson">Reduzir ruído (vento)</button></div>
+  <section data-pane="cam">
+    <h2>Qual câmera</h2>
+    <select id="camsel" aria-label="Câmera"></select>
+    <p class="note" style="margin-top:6px">Se o teu Galaxy liberar a grande-angular, ela aparece aqui como outra câmera traseira.</p>
+    <h2>Formato</h2>
+    <div class="seg" id="ressel">
+      <button data-res="1080">1080p 9:16</button><button data-res="wide">3:4 mais aberto</button><button data-res="720">720p</button><button data-res="2160">4K</button>
+    </div>
+    <h2>Corte do sensor</h2>
+    <div class="seg"><button data-crop="none">Sem corte (mais aberto)</button><button data-crop="portrait">Retrato forçado</button></div>
+    <p class="note" style="margin-top:6px">Se a imagem parecer com zoom demais, deixa em "Sem corte". Se o vídeo sair deitado, troca pra "Retrato forçado".</p>
+    <h2>Quadros por segundo</h2>
+    <div class="seg" id="fpssel"><button data-fps="24">24</button><button data-fps="30">30</button><button data-fps="60">60</button></div>
+    <h2>Prévia</h2>
+    <div class="seg"><button data-fit="contain">Inteira (o que grava)</button><button data-fit="cover">Preencher tela</button></div>
+    <label class="tog">Espelhar a prévia da frontal <input type="checkbox" id="mirror"></label>
+    <p class="note" id="caminfo" style="margin-top:8px"></p>
+  </section>
 
-  <h2>Câmera</h2>
-  <div class="seg"><button data-face="user">Frontal</button><button data-face="environment">Traseira</button></div>
-  <div class="seg" style="margin-top:8px"><button data-q="1080">1080p</button><button data-q="720">720p (arquivo menor)</button></div>
-  <p class="note" id="caminfo" style="margin-top:8px"></p>
+  <section data-pane="pro" hidden>
+    <div id="procontrols"></div>
+    <p class="note" id="pronote"></p>
+    <div class="row" style="margin-top:14px"><button id="proreset">Voltar tudo pro automático</button></div>
+  </section>
 
-  <h2>Texto</h2>
-  <div class="rng"><span>Tamanho</span><input type="range" id="fs" min="20" max="60" step="1"><output id="fsv"></output></div>
-  <div class="rng"><span>Velocidade</span><input type="range" id="spd" min="1" max="12" step="1"><output id="spdv2"></output></div>
-  <div class="rng"><span>Altura</span><input type="range" id="bandh" min="20" max="60" step="1"><output id="bandv"></output></div>
-  <div class="rng"><span>Fundo</span><input type="range" id="op" min="0" max="90" step="5"><output id="opv"></output></div>
+  <section data-pane="aud" hidden>
+    <h2>Microfone</h2>
+    <select id="micsel" aria-label="Microfone"></select>
+    <div class="bigmeter"><i id="lvl2"></i></div>
+    <p class="note" id="micinfo" style="margin-top:8px"></p>
+    <p class="note">Fala no microfone e vê a barra pular (vermelho = estourou, fala mais longe). Se o teu não aparece na lista, deixa no padrão: com microfone USB plugado, o Android costuma usar ele sozinho, e o nome aparece embaixo da barra.</p>
+    <h2>Processamento</h2>
+    <div class="seg"><button id="nsoff">Som puro (mic externo)</button><button id="nson">Reduzir ruído (vento)</button></div>
+    <h2>Canais</h2>
+    <div class="seg"><button data-ch="1">Mono</button><button data-ch="2">Estéreo</button></div>
+  </section>
+
+  <section data-pane="txt" hidden>
+    <label class="tog">Teleprompter ligado <input type="checkbox" id="prompton"></label>
+    <h2>Roteiro</h2>
+    <textarea id="script" spellcheck="false" aria-label="Roteiro"></textarea>
+    <p class="note">Linha em branco separa parágrafos. O primeiro (o gancho) fica verde.</p>
+    <h2>Aparência</h2>
+    <div class="rng"><span>Tamanho</span><input type="range" id="fs" min="20" max="60" step="1"><output id="fsv"></output></div>
+    <div class="rng"><span>Velocidade</span><input type="range" id="spd" min="1" max="12" step="1"><output id="spdv2"></output></div>
+    <div class="rng"><span>Altura</span><input type="range" id="bandh" min="20" max="60" step="1"><output id="bandv"></output></div>
+    <div class="rng"><span>Fundo</span><input type="range" id="op" min="0" max="90" step="5"><output id="opv"></output></div>
+  </section>
+
+  <section data-pane="rec" hidden>
+    <h2>Qualidade do arquivo</h2>
+    <div class="seg" id="qsel"><button data-q="n">Normal</button><button data-q="h">Alta</button><button data-q="m">Máxima</button></div>
+    <p class="note" style="margin-top:6px" id="qinfo"></p>
+    <h2>Contagem antes de gravar</h2>
+    <div class="seg" id="cdsel"><button data-cd="0">Sem</button><button data-cd="3">3 s</button><button data-cd="5">5 s</button><button data-cd="10">10 s</button></div>
+    <h2>Guias na tela (não aparecem no vídeo)</h2>
+    <label class="tog">Grade dos terços <input type="checkbox" id="g_grid"></label>
+    <label class="tog">Zonas que o Instagram cobre <input type="checkbox" id="g_safe"></label>
+    <label class="tog">Nível (celular reto) <input type="checkbox" id="g_lvl"></label>
+    <label class="tog">Informações da câmera na tela <input type="checkbox" id="g_info"></label>
+  </section>
   <div class="foot"><button id="done" class="pri">Pronto</button></div>
 </div>
 
@@ -139,10 +214,7 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
   <h1 id="revtitle">Take 1</h1>
   <video id="playback" controls playsinline style="width:100%;max-height:56vh;border-radius:14px;background:#000;margin-top:8px"></video>
   <p class="note" id="revinfo" style="margin-top:8px"></p>
-  <div class="row" style="margin-top:10px">
-    <button id="save" class="pri">Salvar no celular</button>
-    <button id="share">Compartilhar</button>
-  </div>
+  <div class="row" style="margin-top:10px"><button id="save" class="pri">Salvar no celular</button><button id="share">Compartilhar</button></div>
   <p class="note" style="margin-top:10px">O take fica guardado só enquanto o app tá aberto. Salva ou compartilha antes de fechar.</p>
   <h2>Takes desta sessão</h2>
   <div id="takes" class="row" style="flex-direction:column;align-items:stretch"></div>
@@ -167,14 +239,17 @@ E a falha não é nova. Tava na matemática o tempo todo.
 
 Quem achou foi uma IA.`;
 
+const RES = {"1080": [1920, 1080], wide: [1920, 1440], "720": [1280, 720], "2160": [3840, 2160]};
+const BITRATE = {n: 8e6, h: 16e6, m: 28e6};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = {script: DEFAULT_SCRIPT, spd: 5, fs: 34, band: 34, op: 55, face: "user", q: "1080", mic: "", ns: false};
-try { Object.assign(S, JSON.parse(localStorage.getItem("prompter-v1") || "{}")); } catch (e) {}
-const save = () => { try { localStorage.setItem("prompter-v1", JSON.stringify(S)); } catch (e) {} };
+const S = {script: DEFAULT_SCRIPT, spd: 5, fs: 34, band: 34, op: 55, face: "user", cam: "", res: "1080", crop: "none", fps: 30,
+  fit: "contain", mirror: true, mic: "", ns: false, ch: 2, q: "h", cd: 3, prompt: true, grid: false, safe: false, lvl: false, info: true, pro: {}};
+try { const old = JSON.parse(localStorage.getItem("prompter-v1") || "{}"); delete old.q; Object.assign(S, old, JSON.parse(localStorage.getItem("prompter-v2") || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem("prompter-v2", JSON.stringify(S)); } catch (e) {} };
 const RANGES = [["fs","fs","fsv",v=>v+"px"],["spd","spd","spdv2",v=>v],["band","bandh","bandv",v=>v+"%"],["op","op","opv",v=>v+"%"]];
 
-let stream = null, actx = null, analyser = null, meterRaf = 0, meterSrc = null, meterSink = null;
+let stream = null, vtrack = null, caps = {}, actx = null, analyser = null, meterRaf = 0, meterSrc = null, meterSink = null;
 let rec = null, chunks = [], recStart = 0, recTimer = 0, takes = [], cur = null;
 let scrolling = false, sRaf = 0, sLast = 0, sAcc = 0, wakeLock = null;
 
@@ -182,60 +257,231 @@ function toast(msg, ms) {
   const t = $("toast"); t.textContent = msg; t.style.display = "block";
   clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", ms || 2200);
 }
+function setOn(sel, attr, val) { document.querySelectorAll(sel).forEach(b => b.classList.toggle("on", String(b.getAttribute(attr)) === String(val))); }
+
 function applyLook() {
   const r = document.documentElement.style;
   r.setProperty("--fs", S.fs + "px"); r.setProperty("--band", S.band + "vh"); r.setProperty("--op", S.op / 100);
-  $("spdv").textContent = "vel " + S.spd;
+  $("spdv2").textContent = S.spd;
   $("text").innerHTML = S.script.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
+  document.body.classList.toggle("noprompt", !S.prompt);
+  $("cam").classList.toggle("fill", S.fit === "cover");
+  $("grid").hidden = !S.grid; $("safe").hidden = !S.safe; $("lvl3").hidden = !S.lvl; $("caminfo2").hidden = !S.info;
+  layoutOverlay();
 }
-function syncSettingsUI() {
-  $("script").value = S.script;
+function syncUI() {
+  $("script").value = S.script; $("prompton").checked = S.prompt; $("mirror").checked = S.mirror;
   RANGES.forEach(([k,id,o,f]) => { $(id).value = S[k]; $(o).textContent = f(S[k]); });
-  document.querySelectorAll("[data-face]").forEach(b => b.classList.toggle("on", b.dataset.face === S.face));
-  document.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("on", b.dataset.q === S.q));
+  setOn("[data-res]", "data-res", S.res); setOn("[data-crop]", "data-crop", S.crop); setOn("[data-fps]", "data-fps", S.fps);
+  setOn("[data-fit]", "data-fit", S.fit); setOn("[data-q]", "data-q", S.q); setOn("[data-cd]", "data-cd", S.cd); setOn("[data-ch]", "data-ch", S.ch);
   $("nsoff").classList.toggle("on", !S.ns); $("nson").classList.toggle("on", S.ns);
+  $("g_grid").checked = S.grid; $("g_safe").checked = S.safe; $("g_lvl").checked = S.lvl; $("g_info").checked = S.info;
+  const [w, h] = RES[S.res]; $("qinfo").textContent = "≈ " + Math.round(BITRATE[S.q] * (w * h / (1920 * 1080)) ** 0.75 / 8e6 * 60) + " MB por minuto em " + (S.res === "wide" ? "3:4" : S.res + "p") + ". Máxima pesa, mas segura melhor a edição.";
 }
 
-/* ---------- câmera e microfone ---------- */
-function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+/* ---------- câmera ---------- */
+function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; vtrack = null; }
+function videoConstraints() {
+  const [a, b] = RES[S.res];
+  const v = {frameRate: {ideal: +S.fps}, zoom: true};
+  if (S.crop === "portrait") { v.width = {ideal: b}; v.height = {ideal: a}; }
+  else { v.width = {ideal: a}; v.height = {ideal: b}; v.resizeMode = "none"; }
+  if (S.cam) v.deviceId = {exact: S.cam}; else v.facingMode = S.face;
+  return v;
+}
 async function openCam() {
   stopStream();
-  const big = S.q === "1080";
-  const audio = {echoCancellation: S.ns, noiseSuppression: S.ns, autoGainControl: S.ns, sampleRate: {ideal: 48000}, channelCount: {ideal: 2}};
+  const audio = {echoCancellation: S.ns, noiseSuppression: S.ns, autoGainControl: S.ns, sampleRate: {ideal: 48000}, channelCount: {ideal: +S.ch}};
   if (S.mic) audio.deviceId = {exact: S.mic};
-  const video = {facingMode: S.face, width: {ideal: big ? 1080 : 720}, height: {ideal: big ? 1920 : 1280}, frameRate: {ideal: 30}};
   try {
-    stream = await navigator.mediaDevices.getUserMedia({video, audio});
+    stream = await navigator.mediaDevices.getUserMedia({video: videoConstraints(), audio});
   } catch (e) {
-    if (S.mic && (e.name === "OverconstrainedError" || e.name === "NotFoundError")) {
-      S.mic = ""; save(); toast("Aquele microfone sumiu. Voltei pro padrão.");
+    if ((S.mic || S.cam) && (e.name === "OverconstrainedError" || e.name === "NotFoundError" || e.name === "NotReadableError")) {
+      S.mic = ""; S.cam = ""; save(); toast("Aquela câmera ou microfone sumiu. Voltei pro padrão.");
       return openCam();
     }
     throw e;
   }
+  vtrack = stream.getVideoTracks()[0];
+  caps = (vtrack && vtrack.getCapabilities) ? vtrack.getCapabilities() : {};
+  const facing = (vtrack.getSettings().facingMode || (caps.facingMode && caps.facingMode[0]) || S.face);
+  const front = facing === "user";
   $("cam").srcObject = stream;
-  $("cam").classList.toggle("mirror", S.face === "user");
+  $("cam").classList.toggle("mirror", front && S.mirror);
   try { await $("cam").play(); } catch (e) {}
+  await reapplyPro();
   startMeter();
-  await listMics();
-  describeTracks();
+  await listDevices();
+  describe();
+  buildPro(); buildZoomBar();
 }
-async function listMics() {
+async function listDevices() {
   let devs = [];
   try { devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
-  const mics = devs.filter(d => d.kind === "audioinput");
-  const activeId = stream && stream.getAudioTracks()[0] ? stream.getAudioTracks()[0].getSettings().deviceId : "";
-  $("micsel").innerHTML = '<option value="">Padrão do celular</option>' + mics.filter(d => d.deviceId && d.deviceId !== "default").map((d, i) =>
-    '<option value="' + esc(d.deviceId) + '">' + esc(d.label || ("Microfone " + (i + 1))) + (d.deviceId === activeId ? " (em uso)" : "") + "</option>").join("");
-  $("micsel").value = S.mic && [...$("micsel").options].some(o => o.value === S.mic) ? S.mic : "";
+  const mics = devs.filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
+  const aId = stream && stream.getAudioTracks()[0] ? stream.getAudioTracks()[0].getSettings().deviceId : "";
+  $("micsel").innerHTML = '<option value="">Padrão do celular</option>' + mics.map((d, i) =>
+    '<option value="' + esc(d.deviceId) + '">' + esc(d.label || ("Microfone " + (i + 1))) + (d.deviceId === aId ? " (em uso)" : "") + "</option>").join("");
+  $("micsel").value = S.mic && mics.some(m => m.deviceId === S.mic) ? S.mic : "";
+  const cams = devs.filter(d => d.kind === "videoinput");
+  const vId = vtrack ? vtrack.getSettings().deviceId : "";
+  const nice = (d, i) => {
+    const l = d.label || "";
+    const n = (l.match(/(\d+)/) || [, i])[1];
+    if (/front|frontal|user/i.test(l)) return "Frontal " + n;
+    if (/back|rear|traseira|environment/i.test(l)) return "Traseira " + n;
+    return l || ("Câmera " + (i + 1));
+  };
+  $("camsel").innerHTML = '<option value="">Automática (' + (S.face === "user" ? "frontal" : "traseira") + ")</option>" + cams.map((d, i) =>
+    '<option value="' + esc(d.deviceId) + '">' + esc(nice(d, i)) + (d.deviceId === vId ? " (em uso)" : "") + "</option>").join("");
+  $("camsel").value = S.cam && cams.some(c => c.deviceId === S.cam) ? S.cam : "";
 }
-function describeTracks() {
-  const a = stream && stream.getAudioTracks()[0], v = stream && stream.getVideoTracks()[0];
+function describe() {
+  const a = stream && stream.getAudioTracks()[0];
   const name = a ? (a.label || "microfone") : "sem microfone";
-  $("micname").textContent = name;
-  $("micinfo").textContent = "Gravando com: " + name;
-  if (v) { const s = v.getSettings(); $("caminfo").textContent = "Câmera: " + (s.width || "?") + "×" + (s.height || "?") + (s.frameRate ? " a " + Math.round(s.frameRate) + " fps" : ""); }
+  $("micname").textContent = name; $("micinfo").textContent = "Gravando com: " + name;
+  if (!vtrack) return;
+  const s = vtrack.getSettings();
+  const z = s.zoom ? " · " + (+s.zoom).toFixed(1) + "x" : "";
+  const txt = (s.width || "?") + "×" + (s.height || "?") + " · " + (s.frameRate ? Math.round(s.frameRate) : "?") + " fps" + z;
+  $("caminfo").textContent = "Agora: " + txt + (vtrack.label ? " · " + vtrack.label : "");
+  $("caminfo2").textContent = txt;
+  const portraitScreen = innerHeight > innerWidth;
+  if (portraitScreen && s.width > s.height && S.crop === "none" && !describe.warned) {
+    describe.warned = true;
+    toast("A câmera tá mandando a imagem deitada. Se o vídeo sair deitado, muda o Corte pra \"Retrato forçado\".", 5000);
+  }
 }
+function layoutOverlay() {
+  const v = $("cam"), ov = $("ov");
+  const vw = v.videoWidth || 9, vh = v.videoHeight || 16, W = innerWidth, H = innerHeight;
+  const k = S.fit === "cover" ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh);
+  const w = vw * k, h = vh * k;
+  Object.assign(ov.style, {left: (W - w) / 2 + "px", top: (H - h) / 2 + "px", width: w + "px", height: h + "px"});
+}
+$("cam").addEventListener("loadedmetadata", () => { layoutOverlay(); describe(); });
+addEventListener("resize", layoutOverlay);
+
+/* ---------- controles PRO (só o que a câmera libera) ---------- */
+async function adv(obj) {
+  if (!vtrack) return false;
+  try { await vtrack.applyConstraints({advanced: [obj]}); return true; }
+  catch (e) { toast("A câmera não aceitou: " + Object.keys(obj).join(", "), 2500); return false; }
+}
+async function reapplyPro() {
+  const p = S.pro || {}, o = {};
+  for (const k of Object.keys(p)) if (k in caps) o[k] = p[k];
+  if (Object.keys(o).length) {
+    try { await vtrack.applyConstraints({advanced: [o]}); } catch (e) {}
+  }
+}
+function setPro(k, v) { S.pro = S.pro || {}; S.pro[k] = v; save(); }
+function rangeRow(label, key, fmt, onSet) {
+  const c = caps[key]; if (!c || c.max === undefined || c.max === c.min) return "";
+  const cur = vtrack.getSettings()[key] ?? (S.pro[key] ?? c.min);
+  const step = c.step || (c.max - c.min) / 100;
+  return '<div class="rng"><span>' + label + '</span><input type="range" data-pk="' + key + '" min="' + c.min + '" max="' + c.max + '" step="' + step + '" value="' + cur + '"><output>' + fmt(+cur) + "</output></div>";
+}
+function modeRow(label, key, modes) {
+  const c = caps[key]; if (!Array.isArray(c) || c.length < 2) return "";
+  const cur = vtrack.getSettings()[key];
+  return '<h2>' + label + '</h2><div class="seg">' + modes.filter(([m]) => c.includes(m)).map(([m, t]) =>
+    '<button data-pm="' + key + '" data-v="' + m + '"' + (cur === m ? ' class="on"' : "") + ">" + t + "</button>").join("") + "</div>";
+}
+const FMT = {
+  zoom: v => v.toFixed(1) + "x", exposureCompensation: v => (v > 0 ? "+" : "") + v.toFixed(1) + " EV", iso: v => "ISO " + Math.round(v),
+  exposureTime: v => (v >= 10000 ? (v / 10000).toFixed(2) + " s" : "1/" + Math.round(10000 / v)), colorTemperature: v => Math.round(v) + " K",
+  focusDistance: v => v.toFixed(2) + " m", brightness: v => Math.round(v), contrast: v => Math.round(v), saturation: v => Math.round(v), sharpness: v => Math.round(v)
+};
+function buildPro() {
+  if (!vtrack) return;
+  let h = "";
+  if (caps.zoom) h += "<h2>Zoom</h2>" + rangeRow("Nível", "zoom", FMT.zoom);
+  h += modeRow("Foco", "focusMode", [["continuous", "Automático"], ["single-shot", "Um toque"], ["manual", "Manual"]]);
+  h += rangeRow("Distância", "focusDistance", FMT.focusDistance);
+  if (caps.pointsOfInterest !== undefined) h += '<p class="note">Toca na imagem pra focar e medir a luz naquele ponto.</p>';
+  h += modeRow("Exposição", "exposureMode", [["continuous", "Automática"], ["manual", "Manual"]]);
+  h += rangeRow("Compensação", "exposureCompensation", FMT.exposureCompensation);
+  h += rangeRow("ISO", "iso", FMT.iso);
+  h += rangeRow("Obturador", "exposureTime", FMT.exposureTime);
+  h += modeRow("Balanço de branco", "whiteBalanceMode", [["continuous", "Automático"], ["manual", "Manual"]]);
+  h += rangeRow("Temperatura", "colorTemperature", FMT.colorTemperature);
+  if (caps.torch) h += '<label class="tog">Lanterna <input type="checkbox" data-pt="torch"' + (vtrack.getSettings().torch ? " checked" : "") + "></label>";
+  const img = rangeRow("Brilho", "brightness", FMT.brightness) + rangeRow("Contraste", "contrast", FMT.contrast) + rangeRow("Saturação", "saturation", FMT.saturation) + rangeRow("Nitidez", "sharpness", FMT.sharpness);
+  if (img) h += "<h2>Imagem</h2>" + img;
+  $("procontrols").innerHTML = h;
+  $("pronote").textContent = h ? "Só aparece o que essa câmera libera pro Chrome. A outra câmera pode liberar outras coisas."
+    : "Essa câmera não libera nenhum controle manual pro Chrome. Testa a outra câmera em ⚙ Câmera.";
+  $("procontrols").querySelectorAll("[data-pk]").forEach(inp => {
+    const k = inp.dataset.pk, out = inp.nextElementSibling;
+    inp.oninput = () => { out.textContent = FMT[k](+inp.value); queue(k, +inp.value); };
+  });
+  $("procontrols").querySelectorAll("[data-pm]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.pm, v = b.dataset.v;
+    if (await adv({[k]: v})) { setPro(k, v); b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); }
+  });
+  $("procontrols").querySelectorAll("[data-pt]").forEach(c => c.onchange = async () => { if (await adv({torch: c.checked})) setPro("torch", c.checked); else c.checked = !c.checked; });
+}
+const pending = {}; let pendRaf = 0;
+function queue(k, v) {
+  pending[k] = v;
+  if (pendRaf) return;
+  pendRaf = requestAnimationFrame(async () => {
+    pendRaf = 0; const o = Object.assign({}, pending); for (const x in pending) delete pending[x];
+    if (o.focusDistance !== undefined && caps.focusMode && caps.focusMode.includes("manual")) o.focusMode = "manual";
+    if ((o.iso !== undefined || o.exposureTime !== undefined) && caps.exposureMode && caps.exposureMode.includes("manual")) o.exposureMode = "manual";
+    if (o.colorTemperature !== undefined && caps.whiteBalanceMode && caps.whiteBalanceMode.includes("manual")) o.whiteBalanceMode = "manual";
+    try { await vtrack.applyConstraints({advanced: [o]}); for (const x in o) setPro(x, o[x]); } catch (e) {}
+    if (o.zoom !== undefined) { syncZoomBar(); describe(); }
+  });
+}
+$("proreset").onclick = async () => { S.pro = {}; save(); await safeOpen(); toast("Tudo no automático de novo."); };
+
+/* ---------- zoom: atalhos e pinça ---------- */
+function zoomNow() { return vtrack && vtrack.getSettings().zoom ? +vtrack.getSettings().zoom : 1; }
+function buildZoomBar() {
+  const zb = $("zoombar"), c = caps.zoom;
+  if (!c || c.max <= c.min) { zb.hidden = true; return; }
+  const marks = [c.min]; [1, 2, 3, 5].forEach(m => { if (m > c.min + 0.05 && m <= c.max) marks.push(m); });
+  zb.innerHTML = marks.map(m => '<button data-z="' + m + '">' + (Math.round(m * 10) / 10) + "x</button>").join("");
+  zb.querySelectorAll("[data-z]").forEach(b => b.onclick = () => queue("zoom", +b.dataset.z));
+  zb.hidden = false; syncZoomBar();
+}
+function syncZoomBar() {
+  const z = zoomNow();
+  $("zoombar").querySelectorAll("[data-z]").forEach(b => b.classList.toggle("on", Math.abs(+b.dataset.z - z) < 0.05));
+  const inp = document.querySelector('[data-pk="zoom"]'); if (inp) { inp.value = z; inp.nextElementSibling.textContent = FMT.zoom(z); }
+}
+let pinch = null;
+const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+$("ov").addEventListener("touchstart", e => { if (e.touches.length === 2 && caps.zoom) pinch = {d: dist(e.touches), z: zoomNow()}; }, {passive: true});
+$("ov").addEventListener("touchmove", e => {
+  if (!pinch || e.touches.length !== 2) return;
+  const c = caps.zoom, z = Math.min(c.max, Math.max(c.min, pinch.z * dist(e.touches) / pinch.d));
+  queue("zoom", Math.round(z / (c.step || 0.1)) * (c.step || 0.1));
+}, {passive: true});
+$("ov").addEventListener("touchend", e => { if (e.touches.length < 2) pinch = null; });
+$("ov").addEventListener("click", async e => {
+  if (caps.pointsOfInterest === undefined) return;
+  const r = $("ov").getBoundingClientRect();
+  let x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  if ($("cam").classList.contains("mirror")) x = 1 - x;
+  const ring = $("ring"); ring.style.left = (e.clientX - r.left) + "px"; ring.style.top = (e.clientY - r.top) + "px"; ring.style.opacity = 1;
+  setTimeout(() => ring.style.opacity = 0, 900);
+  const o = {pointsOfInterest: [{x, y}]};
+  if (caps.focusMode && caps.focusMode.includes("single-shot")) o.focusMode = "single-shot";
+  try { await vtrack.applyConstraints({advanced: [o]}); } catch (err) {}
+});
+
+/* ---------- nível ---------- */
+addEventListener("deviceorientation", e => {
+  if (!S.lvl || e.gamma == null) return;
+  const ang = (screen.orientation && screen.orientation.angle) || 0;
+  const roll = ang === 0 ? e.gamma : ang === 90 ? -e.beta : ang === 270 ? e.beta : -e.gamma;
+  const i = $("lvl3").firstElementChild; i.style.transform = "rotate(" + (-roll) + "deg)"; i.classList.toggle("ok", Math.abs(roll) < 1);
+});
+
+/* ---------- medidor de áudio ---------- */
 function startMeter() {
   cancelAnimationFrame(meterRaf);
   try {
@@ -263,7 +509,7 @@ function startMeter() {
   meterRaf = requestAnimationFrame(loop);
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener)
-  navigator.mediaDevices.addEventListener("devicechange", () => { if (!stream) return; listMics(); toast("Mudou algo nos microfones. Confere em ⚙ Ajustes."); });
+  navigator.mediaDevices.addEventListener("devicechange", () => { if (!stream) return; listDevices(); toast("Mudou algo nos microfones ou câmeras. Confere em ⚙ Ajustes."); });
 
 /* ---------- texto rolando ---------- */
 function scrollTick(t) {
@@ -275,32 +521,30 @@ function scrollTick(t) {
   if (sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2) { setScroll(false); return; }
   sRaf = requestAnimationFrame(scrollTick);
 }
-function setScroll(on) {
-  scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0;
-  cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick);
-}
+function setScroll(on) { scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
 $("band").onclick = () => setScroll(!scrolling);
-$("slow").onclick = () => { S.spd = Math.max(1, S.spd - 1); save(); $("spdv").textContent = "vel " + S.spd; };
-$("fast").onclick = () => { S.spd = Math.min(12, S.spd + 1); save(); $("spdv").textContent = "vel " + S.spd; };
+$("slow").onclick = () => { S.spd = Math.max(1, S.spd - 1); save(); toast("Velocidade " + S.spd, 800); };
+$("fast").onclick = () => { S.spd = Math.min(12, S.spd + 1); save(); toast("Velocidade " + S.spd, 800); };
 
 /* ---------- gravação ---------- */
 function pickMime() {
-  const c = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4",
-             "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  const c = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
   return c.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
 }
 function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 async function lockScreen() { try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {} }
-function countdown(cb) {
-  const c = $("count"); let n = 3; c.style.display = "flex"; c.textContent = n;
-  const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); c.style.display = "none"; cb(); } else c.textContent = n; }, 750);
+function countdown(n, cb) {
+  if (!n) return cb();
+  const c = $("count"); c.style.display = "flex"; c.textContent = n;
+  const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); c.style.display = "none"; cb(); } else c.textContent = n; }, 1000);
 }
 function startRec() {
   if (!stream) return;
   if (!window.MediaRecorder) { toast("Esse navegador não grava vídeo. Usa o Chrome.", 4000); return; }
   chunks = [];
-  const mime = pickMime(), big = S.q === "1080";
-  try { rec = new MediaRecorder(stream, Object.assign(mime ? {mimeType: mime} : {}, {videoBitsPerSecond: big ? 12e6 : 6e6, audioBitsPerSecond: 192000})); }
+  const mime = pickMime(), s = vtrack.getSettings(), px = (s.width || 1920) * (s.height || 1080);
+  const vbps = Math.round(BITRATE[S.q] * Math.max(.45, Math.min(3, px / (1920 * 1080))) * ((s.frameRate || 30) > 40 ? 1.5 : 1));
+  try { rec = new MediaRecorder(stream, Object.assign(mime ? {mimeType: mime} : {}, {videoBitsPerSecond: vbps, audioBitsPerSecond: 256000})); }
   catch (e) { rec = new MediaRecorder(stream); }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = finishTake;
@@ -309,7 +553,7 @@ function startRec() {
   document.body.classList.add("rec"); $("recbtn").setAttribute("aria-label", "Parar");
   $("recdot").textContent = "0:00";
   recTimer = setInterval(() => $("recdot").textContent = fmt((Date.now() - recStart) / 1000), 250);
-  lockScreen(); setScroll(true);
+  lockScreen(); if (S.prompt) setScroll(true);
 }
 function stopRec() {
   if (!rec || rec.state === "inactive") return;
@@ -319,24 +563,21 @@ function stopRec() {
 }
 function finishTake() {
   const type = (rec.mimeType || chunks[0] && chunks[0].type || "video/webm").split(";")[0];
-  const blob = new Blob(chunks, {type});
-  const ext = type.includes("mp4") ? "mp4" : "webm";
-  const n = takes.length + 1, d = new Date();
-  const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0");
-  const take = {n, blob, ext, url: URL.createObjectURL(blob), name: "take-" + n + "-" + stamp + "." + ext, secs: (Date.now() - recStart) / 1000, saved: false};
+  const blob = new Blob(chunks, {type}), ext = type.includes("mp4") ? "mp4" : "webm";
+  const n = takes.length + 1, d = new Date(), p2 = x => String(x).padStart(2, "0");
+  const stamp = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes());
+  const s = vtrack ? vtrack.getSettings() : {};
+  const take = {n, blob, ext, url: URL.createObjectURL(blob), name: "take-" + n + "-" + stamp + "." + ext, secs: (Date.now() - recStart) / 1000, saved: false, dims: (s.width || "?") + "×" + (s.height || "?")};
   takes.push(take); showReview(take);
 }
-$("recbtn").onclick = () => {
-  if (rec && rec.state === "recording") { stopRec(); return; }
-  countdown(startRec);
-};
+$("recbtn").onclick = () => { if (rec && rec.state === "recording") { stopRec(); return; } countdown(+S.cd, startRec); };
 
 /* ---------- revisão ---------- */
 function showReview(t) {
   cur = t;
   $("revtitle").textContent = "Take " + t.n;
   $("playback").src = t.url;
-  $("revinfo").textContent = fmt(t.secs) + " · " + (t.blob.size / 1048576).toFixed(1) + " MB · ." + t.ext + (t.ext === "webm" ? " (se o editor não abrir, me manda que eu converto)" : "");
+  $("revinfo").textContent = fmt(t.secs) + " · " + t.dims + " · " + (t.blob.size / 1048576).toFixed(1) + " MB · ." + t.ext + (t.ext === "webm" ? " (se o editor não abrir, me manda que eu converto)" : "");
   $("takes").innerHTML = takes.map(x => '<button data-take="' + x.n + '">Take ' + x.n + " · " + fmt(x.secs) + (x.saved ? " · salvo ✓" : "") + "</button>").join("");
   document.querySelectorAll("[data-take]").forEach(b => b.onclick = () => showReview(takes[+b.dataset.take - 1]));
   $("review").hidden = false;
@@ -355,19 +596,36 @@ $("share").onclick = async () => {
 $("again").onclick = () => { $("playback").pause(); $("review").hidden = true; $("scroll").scrollTop = 0; setScroll(false); };
 
 /* ---------- ajustes ---------- */
-$("setbtn").onclick = () => { syncSettingsUI(); listMics(); describeTracks(); $("settings").hidden = false; };
-$("script").oninput = e => { S.script = e.target.value; save(); };
-RANGES.forEach(([k,id,o,f]) =>
-  $(id).oninput = e => { S[k] = +e.target.value; $(o).textContent = f(S[k]); save(); applyLook(); });
-$("micsel").onchange = async e => { S.mic = e.target.value; save(); await safeOpen(); };
-$("nsoff").onclick = async () => { S.ns = false; save(); syncSettingsUI(); await safeOpen(); };
-$("nson").onclick = async () => { S.ns = true; save(); syncSettingsUI(); await safeOpen(); };
-document.querySelectorAll("[data-face]").forEach(b => b.onclick = async () => { S.face = b.dataset.face; save(); syncSettingsUI(); await safeOpen(); });
-document.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => { S.q = b.dataset.q; save(); syncSettingsUI(); await safeOpen(); });
-$("flipbtn").onclick = async () => { S.face = S.face === "user" ? "environment" : "user"; save(); await safeOpen(); };
+function openSettings(tab) {
+  syncUI(); listDevices(); describe(); buildPro();
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== tab);
+  $("settings").hidden = false; $("settings").scrollTop = 0;
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => openSettings(b.dataset.tab));
+$("setbtn").onclick = () => openSettings("cam");
+$("probtn").onclick = () => openSettings("pro");
 $("done").onclick = () => { applyLook(); $("scroll").scrollTop = 0; $("settings").hidden = true; };
+$("script").oninput = e => { S.script = e.target.value; save(); };
+RANGES.forEach(([k,id,o,f]) => $(id).oninput = e => { S[k] = +e.target.value; $(o).textContent = f(S[k]); save(); applyLook(); });
+$("prompton").onchange = e => { S.prompt = e.target.checked; save(); applyLook(); };
+$("mirror").onchange = e => { S.mirror = e.target.checked; save(); $("cam").classList.toggle("mirror", S.mirror && (vtrack && (vtrack.getSettings().facingMode || S.face) === "user")); };
+[["g_grid","grid"],["g_safe","safe"],["g_lvl","lvl"],["g_info","info"]].forEach(([id,k]) => $(id).onchange = e => { S[k] = e.target.checked; save(); applyLook(); });
+const reopen = (k, v) => async () => { S[k] = v; save(); syncUI(); await safeOpen(); };
+document.querySelectorAll("[data-res]").forEach(b => b.onclick = reopen("res", b.dataset.res));
+document.querySelectorAll("[data-crop]").forEach(b => b.onclick = reopen("crop", b.dataset.crop));
+document.querySelectorAll("[data-fps]").forEach(b => b.onclick = reopen("fps", +b.dataset.fps));
+document.querySelectorAll("[data-ch]").forEach(b => b.onclick = reopen("ch", +b.dataset.ch));
+document.querySelectorAll("[data-fit]").forEach(b => b.onclick = () => { S.fit = b.dataset.fit; save(); syncUI(); applyLook(); });
+document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { S.q = b.dataset.q; save(); syncUI(); });
+document.querySelectorAll("[data-cd]").forEach(b => b.onclick = () => { S.cd = +b.dataset.cd; save(); syncUI(); });
+$("camsel").onchange = async e => { S.cam = e.target.value; save(); await safeOpen(); };
+$("micsel").onchange = async e => { S.mic = e.target.value; save(); await safeOpen(); };
+$("nsoff").onclick = reopen("ns", false);
+$("nson").onclick = reopen("ns", true);
+$("flipbtn").onclick = async () => { S.face = S.face === "user" ? "environment" : "user"; S.cam = ""; save(); await safeOpen(); };
 async function safeOpen() {
-  try { await openCam(); } catch (e) { toast("Não deu pra abrir: " + (e.message || e.name), 4000); }
+  try { await openCam(); applyLook(); } catch (e) { toast("Não deu pra abrir: " + (e.message || e.name), 4000); }
 }
 
 /* ---------- início ---------- */
@@ -376,7 +634,7 @@ $("go").onclick = async () => {
     $("starterr").hidden = false; $("starterr").textContent = "Esse navegador não deixa usar a câmera. Abre no Chrome, pelo link https."; return;
   }
   try {
-    await openCam();
+    await openCam(); applyLook();
     $("start").hidden = true;
     try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({navigationUI: "hide"}); if (r && r.catch) r.catch(() => {}); } catch (e) {}
   } catch (e) {
@@ -387,7 +645,7 @@ $("go").onclick = async () => {
 window.addEventListener("beforeunload", e => { if (takes.some(t => !t.saved)) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("visibilitychange", () => { if (document.hidden && rec && rec.state === "recording") stopRec(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-applyLook(); syncSettingsUI(); setScroll(false);
+syncUI(); applyLook(); setScroll(false);
 }
 </script>
 </body>
