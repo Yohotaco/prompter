@@ -223,21 +223,26 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
 
 <script>
 {
-const DEFAULT_SCRIPT = `Um dos cadeados que protege suas senhas tem data pra morrer. E tudo começou com uma IA.
+const SCRIPT_V = "2026-12-17-marcia";
+const DEFAULT_SCRIPT = `Sabe quando sua mãe fala "dá um desânimo ir com vocês"? Eu respondi com isso.
 
-No começo do mês, a NSA soltou um alerta pra todo mundo trocar a criptografia correndo.
+(pausa: entra a música)
 
-Por causa de descobertas de empresas de IA. Quais? Não disseram.
+Eu tava no dentista botando o pé na minha irmã. Minha mãe se irritou, foi pra sala de espera e falou: "depois você me chama".
 
-Dois dias depois, o Google marcou: 15 de março, o Chrome para de confiar no P-256, um dos cadeados mais usados da internet.
+Então eu chamei.
 
-E no dia seguinte veio a resposta.
+(pausa: "já é depois!")
 
-OpenAI e Anthropic, que são rivais, assinaram um comunicado juntas: foram modelos delas, que nem foram lançados.
+Eu só contei pro Claude o que aconteceu, do jeito que veio. O nome dela, a frase que ela falou, e que tinha que ser bem engraçada.
 
-E a falha não é nova. Tava na matemática o tempo todo.
+Ele me devolveu a letra e o estilo da música.
 
-Quem achou foi uma IA.`;
+Aí eu colei os dois no Suno. E ele cantou.
+
+O segredo é dar os detalhes reais: o nome, a idade, a frase exata. Quanto mais específico, mais engraçado.
+
+Faz uma pra sua família no Natal. Comenta MÚSICA que eu te mando o prompt.`;
 
 const RES = {"1080": [1920, 1080], wide: [1920, 1440], "720": [1280, 720], "2160": [3840, 2160]};
 const BITRATE = {n: 8e6, h: 16e6, m: 28e6};
@@ -247,6 +252,8 @@ const S = {script: DEFAULT_SCRIPT, spd: 5, fs: 34, band: 34, op: 55, face: "user
   fit: "contain", mirror: true, mic: "", ns: false, ch: 2, q: "h", cd: 3, prompt: true, grid: false, safe: false, lvl: false, info: true, pro: {}};
 try { const old = JSON.parse(localStorage.getItem("prompter-v1") || "{}"); delete old.q; Object.assign(S, old, JSON.parse(localStorage.getItem("prompter-v2") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("prompter-v2", JSON.stringify(S)); } catch (e) {} };
+// roteiro novo publicado no repositório: entra sozinho uma vez (o anterior fica guardado em S.scriptAnterior)
+if (S.scriptV !== SCRIPT_V) { if (S.script && S.script !== DEFAULT_SCRIPT) S.scriptAnterior = S.script; S.script = DEFAULT_SCRIPT; S.scriptV = SCRIPT_V; save(); }
 const RANGES = [["fs","fs","fsv",v=>v+"px"],["spd","spd","spdv2",v=>v],["band","bandh","bandv",v=>v+"%"],["op","op","opv",v=>v+"%"]];
 
 let stream = null, vtrack = null, caps = {}, actx = null, analyser = null, meterRaf = 0, meterSrc = null, meterSink = null;
