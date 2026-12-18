@@ -47,7 +47,7 @@ button.pri{background:var(--acc);color:#000;border:0}
 #text p{margin:0 0 .7em}
 #text p:first-child{color:var(--acc)}
 #line{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);height:0;border-top:2px solid rgba(166,207,60,.55);pointer-events:none}
-#band.dragging #line{border-top-color:var(--acc)}
+body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
 #paused{position:absolute;right:10px;bottom:8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
 </style>
 <video id="cam" playsinline muted autoplay></video>
@@ -61,7 +61,7 @@ button.pri{background:var(--acc);color:#000;border:0}
   <div id="lvl3" hidden><i></i></div>
   <div id="ring"></div>
 </div>
-<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR</div></div>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v6</div></div>
 
 <style>
 #zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
@@ -546,25 +546,33 @@ function scrollTick(t) {
   sRaf = requestAnimationFrame(scrollTick);
 }
 function setScroll(on) { scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
-/* arrastar o texto pra cima/baixo pra mudar onde tu tá; toque rápido continua pausando/rolando */
+/* arrastar o texto: 1 dedo em cima do texto OU na imagem da câmera. Toque rápido continua pausando/rolando. */
 let drag = null, justDragged = false;
-$("band").addEventListener("pointerdown", e => {
-  drag = {id: e.pointerId, y0: e.clientY, top0: $("scroll").scrollTop, was: scrolling, moved: false};
-  try { $("band").setPointerCapture(e.pointerId); } catch (_) {}
-});
-$("band").addEventListener("pointermove", e => {
-  if (!drag || e.pointerId !== drag.id) return;
-  const dy = e.clientY - drag.y0;
-  if (!drag.moved && Math.abs(dy) > 8) { drag.moved = true; if (scrolling) { scrolling = false; cancelAnimationFrame(sRaf); } $("band").classList.add("dragging"); }
-  if (drag.moved) $("scroll").scrollTop = drag.top0 - dy;
-});
-function endDrag(e) {
-  if (!drag || (e && e.pointerId !== drag.id)) return;
-  const d = drag; drag = null; $("band").classList.remove("dragging");
-  if (d.moved) { justDragged = true; setTimeout(() => justDragged = false, 50); setScroll(d.was); }
+function dragStart(y) { drag = {y0: y, top0: $("scroll").scrollTop, was: scrolling, moved: false}; }
+function dragMove(y) {
+  if (!drag) return false;
+  const dy = y - drag.y0;
+  if (!drag.moved && Math.abs(dy) > 8) { drag.moved = true; drag.y0 = y; drag.top0 = $("scroll").scrollTop; if (scrolling) { scrolling = false; cancelAnimationFrame(sRaf); } document.body.classList.add("dragging"); return true; }
+  if (drag.moved) { $("scroll").scrollTop = drag.top0 - (y - drag.y0) * 1.4; return true; }
+  return false;
 }
-$("band").addEventListener("pointerup", endDrag);
-$("band").addEventListener("pointercancel", endDrag);
+function dragEnd() {
+  if (!drag) return;
+  const d = drag; drag = null; document.body.classList.remove("dragging");
+  if (d.moved) { justDragged = true; setTimeout(() => justDragged = false, 120); setScroll(d.was); }
+}
+["band", "ov", "cam"].forEach(id => {
+  const el = $(id);
+  el.addEventListener("touchstart", e => { if (e.touches.length === 1) dragStart(e.touches[0].clientY); else dragEnd(); }, {passive: true});
+  el.addEventListener("touchmove", e => { if (e.touches.length !== 1) { dragEnd(); return; } if (dragMove(e.touches[0].clientY)) e.preventDefault(); }, {passive: false});
+  el.addEventListener("touchend", () => dragEnd(), {passive: true});
+  el.addEventListener("touchcancel", () => dragEnd(), {passive: true});
+  /* mouse (computador) */
+  el.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") dragStart(e.clientY); });
+  el.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && e.buttons) dragMove(e.clientY); });
+  el.addEventListener("pointerup", e => { if (e.pointerType === "mouse") dragEnd(); });
+  el.addEventListener("click", e => { if (justDragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+});
 $("band").addEventListener("wheel", e => { e.preventDefault(); $("scroll").scrollTop += e.deltaY; }, {passive: false});
 $("band").onclick = () => { if (justDragged) return; setScroll(!scrolling); };
 $("slow").onclick = () => { S.spd = Math.max(1, S.spd - 1); save(); toast("Velocidade " + S.spd, 800); };
@@ -688,7 +696,15 @@ $("go").onclick = async () => {
 };
 window.addEventListener("beforeunload", e => { if (takes.some(t => !t.saved)) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("visibilitychange", () => { if (document.hidden && rec && rec.state === "recording") stopRec(); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {});
+  /* versão nova instalada: recarrega uma vez (nunca no meio de uma gravação) */
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadCtrl || document.body.classList.contains("rec") || sessionStorage.getItem("swReload")) return;
+    sessionStorage.setItem("swReload", "1"); location.reload();
+  });
+}
 syncUI(); applyLook(); setScroll(false);
 }
 </script>
