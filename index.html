@@ -47,6 +47,7 @@ button.pri{background:var(--acc);color:#000;border:0}
 #text p{margin:0 0 .7em}
 #text p:first-child{color:var(--acc)}
 #line{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);height:0;border-top:2px solid rgba(166,207,60,.55);pointer-events:none}
+#band.dragging #line{border-top-color:var(--acc)}
 #paused{position:absolute;right:10px;bottom:8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
 </style>
 <video id="cam" playsinline muted autoplay></video>
@@ -60,7 +61,7 @@ button.pri{background:var(--acc);color:#000;border:0}
   <div id="lvl3" hidden><i></i></div>
   <div id="ring"></div>
 </div>
-<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">TEXTO PARADO · TOCA PRA ROLAR</div></div>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR</div></div>
 
 <style>
 #zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
@@ -545,7 +546,27 @@ function scrollTick(t) {
   sRaf = requestAnimationFrame(scrollTick);
 }
 function setScroll(on) { scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
-$("band").onclick = () => setScroll(!scrolling);
+/* arrastar o texto pra cima/baixo pra mudar onde tu tá; toque rápido continua pausando/rolando */
+let drag = null, justDragged = false;
+$("band").addEventListener("pointerdown", e => {
+  drag = {id: e.pointerId, y0: e.clientY, top0: $("scroll").scrollTop, was: scrolling, moved: false};
+  try { $("band").setPointerCapture(e.pointerId); } catch (_) {}
+});
+$("band").addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.abs(dy) > 8) { drag.moved = true; if (scrolling) { scrolling = false; cancelAnimationFrame(sRaf); } $("band").classList.add("dragging"); }
+  if (drag.moved) $("scroll").scrollTop = drag.top0 - dy;
+});
+function endDrag(e) {
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const d = drag; drag = null; $("band").classList.remove("dragging");
+  if (d.moved) { justDragged = true; setTimeout(() => justDragged = false, 50); setScroll(d.was); }
+}
+$("band").addEventListener("pointerup", endDrag);
+$("band").addEventListener("pointercancel", endDrag);
+$("band").addEventListener("wheel", e => { e.preventDefault(); $("scroll").scrollTop += e.deltaY; }, {passive: false});
+$("band").onclick = () => { if (justDragged) return; setScroll(!scrolling); };
 $("slow").onclick = () => { S.spd = Math.max(1, S.spd - 1); save(); toast("Velocidade " + S.spd, 800); };
 $("fast").onclick = () => { S.spd = Math.min(12, S.spd + 1); save(); toast("Velocidade " + S.spd, 800); };
 
