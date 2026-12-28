@@ -61,7 +61,7 @@ body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
   <div id="lvl3" hidden><i></i></div>
   <div id="ring"></div>
 </div>
-<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v6</div></div>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v7</div></div>
 
 <style>
 #zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
@@ -86,6 +86,23 @@ body.rec #recbtn i{width:30px;height:30px;border-radius:7px}
 #spdv{font-size:12px;color:#ddd;width:34px;text-align:center;font-weight:800;line-height:1.1}
 body.rec #setbtn,body.rec #flipbtn,body.rec #probtn{opacity:.25;pointer-events:none}
 body.noprompt #band,body.noprompt .ponly{display:none!important}
+/* celular deitado: o texto fica colado na lente, na mesma largura de quando tá em pé (quebra e rola igual);
+   a imagem inteira e os controles ficam do outro lado, sem nada por cima do rosto */
+body.deitado{--borda:env(safe-area-inset-left);--txt:min(calc(100vh - 40px),calc(100vw - 376px - var(--borda)));--col:calc(var(--borda) + 26px + var(--txt));--pe:128px}
+body.deitado.lentedir{--borda:env(safe-area-inset-right)}
+body.deitado.noprompt{--col:0px}
+body.deitado #cam{left:var(--col);width:calc(100% - var(--col));height:calc(100% - var(--pe))}
+body.deitado #band{right:auto;bottom:0;width:var(--col);height:auto;background:#000}
+body.deitado #text{padding:40vh 12px 60vh calc(var(--borda) + 14px)}
+body.deitado #line{top:calc(40vh - 5px)}
+body.deitado #bar,body.deitado #hud,body.deitado #zoombar{left:var(--col);right:0}
+body.deitado #bar{padding:6px 14px calc(env(safe-area-inset-bottom) + 8px);background:none}
+body.deitado #hud{padding:0 14px;bottom:calc(env(safe-area-inset-bottom) + 95px)}
+body.deitado #zoombar{bottom:calc(var(--pe) + 8px)}
+body.deitado.lentedir #cam{left:0}
+body.deitado.lentedir #band{left:auto;right:0}
+body.deitado.lentedir #text{padding:40vh calc(var(--borda) + 14px) 60vh 12px}
+body.deitado.lentedir #bar,body.deitado.lentedir #hud,body.deitado.lentedir #zoombar{left:0;right:var(--col)}
 </style>
 <div id="zoombar" hidden></div>
 <div id="hud"><div id="recdot">0:00</div><div id="miclbl" class="chip"><div class="meter"><i id="lvl"></i></div><span id="micname">microfone</span></div><div id="caminfo2" class="chip"></div></div>
@@ -134,6 +151,7 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
     <li><b>Pluga o microfone</b> (USB-C ou adaptador) antes de abrir a câmera.</li>
     <li>Toca em <b>Abrir câmera</b> e libera câmera e microfone.</li>
     <li><b>⚙ Ajustes</b>: câmera, resolução, microfone, roteiro. <b>PRO</b>: zoom, foco, exposição, ISO, balanço de branco.</li>
+    <li><b>Vira o celular</b> pra gravar deitado: a tela vira junto e o texto vai pro lado da câmera.</li>
     <li>Zoom: <b>pinça com dois dedos</b> na imagem ou os botões 1x/2x. Toque na imagem pra focar ali.</li>
     <li>Botão vermelho: 3, 2, 1, e o texto rola junto com a gravação. Toca no texto pra pausar a rolagem.</li>
   </ol>
@@ -151,6 +169,9 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
     <h2>Qual câmera</h2>
     <select id="camsel" aria-label="Câmera"></select>
     <p class="note" style="margin-top:6px">Se o teu Galaxy liberar a grande-angular, ela aparece aqui como outra câmera traseira.</p>
+    <h2>Posição do celular</h2>
+    <div class="seg"><button data-pos="auto">Vira junto</button><button data-pos="em_pe">Em pé</button><button data-pos="deitado">Deitado</button></div>
+    <p class="note" style="margin-top:6px">Em pé grava vertical, pro Reels. Deitado grava horizontal, pro YouTube. Enquanto grava, a posição fica travada.</p>
     <h2>Formato</h2>
     <div class="seg" id="ressel">
       <button data-res="1080">1080p 9:16</button><button data-res="wide">3:4 mais aberto</button><button data-res="720">720p</button><button data-res="2160">4K</button>
@@ -275,7 +296,7 @@ const BITRATE = {n: 8e6, h: 16e6, m: 28e6};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const S = {script: DEFAULT_SCRIPT, spd: 5, fs: 34, band: 34, op: 55, face: "user", cam: "", res: "1080", crop: "none", fps: 30,
-  fit: "contain", mirror: true, mic: "", ns: false, ch: 2, q: "h", cd: 3, prompt: true, grid: false, safe: false, lvl: false, info: true, pro: {}};
+  fit: "contain", pos: "auto", mirror: true, mic: "", ns: false, ch: 2, q: "h", cd: 3, prompt: true, grid: false, safe: false, lvl: false, info: true, pro: {}};
 try { const old = JSON.parse(localStorage.getItem("prompter-v1") || "{}"); delete old.q; Object.assign(S, old, JSON.parse(localStorage.getItem("prompter-v2") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("prompter-v2", JSON.stringify(S)); } catch (e) {} };
 // roteiro novo publicado no repositório: entra sozinho uma vez (o anterior fica guardado em S.scriptAnterior)
@@ -299,31 +320,88 @@ function applyLook() {
   $("text").innerHTML = S.script.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
   document.body.classList.toggle("noprompt", !S.prompt);
   $("cam").classList.toggle("fill", S.fit === "cover");
-  $("grid").hidden = !S.grid; $("safe").hidden = !S.safe; $("lvl3").hidden = !S.lvl; $("caminfo2").hidden = !S.info;
-  layoutOverlay();
+  $("grid").hidden = !S.grid; $("lvl3").hidden = !S.lvl; $("caminfo2").hidden = !S.info;
+  arruma();
 }
 function syncUI() {
   $("script").value = S.script; $("prompton").checked = S.prompt; $("mirror").checked = S.mirror;
   RANGES.forEach(([k,id,o,f]) => { $(id).value = S[k]; $(o).textContent = f(S[k]); });
+  setOn("[data-pos]", "data-pos", S.pos);
+  document.querySelector('[data-res="1080"]').textContent = deitado() ? "1080p 16:9" : "1080p 9:16";
+  document.querySelector('[data-res="wide"]').textContent = deitado() ? "4:3 mais aberto" : "3:4 mais aberto";
+  document.querySelectorAll("[data-crop]").forEach(b => b.disabled = deitado());
   setOn("[data-res]", "data-res", S.res); setOn("[data-crop]", "data-crop", S.crop); setOn("[data-fps]", "data-fps", S.fps);
   setOn("[data-fit]", "data-fit", S.fit); setOn("[data-q]", "data-q", S.q); setOn("[data-cd]", "data-cd", S.cd); setOn("[data-ch]", "data-ch", S.ch);
   $("nsoff").classList.toggle("on", !S.ns); $("nson").classList.toggle("on", S.ns);
   $("g_grid").checked = S.grid; $("g_safe").checked = S.safe; $("g_lvl").checked = S.lvl; $("g_info").checked = S.info;
-  const [w, h] = RES[S.res]; $("qinfo").textContent = "≈ " + Math.round(BITRATE[S.q] * (w * h / (1920 * 1080)) ** 0.75 / 8e6 * 60) + " MB por minuto em " + (S.res === "wide" ? "3:4" : S.res + "p") + ". Máxima pesa, mas segura melhor a edição.";
+  const [w, h] = RES[S.res]; $("qinfo").textContent = "≈ " + Math.round(BITRATE[S.q] * (w * h / (1920 * 1080)) ** 0.75 / 8e6 * 60) + " MB por minuto em " + (S.res === "wide" ? (deitado() ? "4:3" : "3:4") : S.res + "p") + ". Máxima pesa, mas segura melhor a edição.";
 }
+
+/* ---------- posição do celular: em pé ou deitado ---------- */
+let aberto = false, preso = false, presoEm = "", travada = "", camDeitada = false, reabrindo = Promise.resolve();
+let temSensor = false, lado = "", ladoNovo = "", ladoDesde = 0;
+function deitado() { const o = screen.orientation; return !!o && o.type.startsWith("landscape") && (o.angle === 90 || o.angle === 270); }
+function arruma() {
+  const d = deitado();
+  document.body.classList.toggle("deitado", d);
+  document.body.classList.toggle("lentedir", d && screen.orientation.angle === 270); /* lente da frente do lado direito */
+  $("safe").hidden = !S.safe || d;
+  layoutOverlay();
+}
+async function telaCheia() {
+  const r = document.documentElement;
+  if (document.fullscreenElement || !r.requestFullscreen) return;
+  try { await r.requestFullscreen({navigationUI: "hide"}); } catch (e) {}
+}
+async function trava(tipo) {
+  if (tipo === travada) return true;
+  try { await screen.orientation.lock(tipo); travada = tipo; return true; } catch (e) { travada = ""; return false; }
+}
+/* no automático segue o sensor, então vira mesmo com a rotação automática do celular desligada */
+function posiciona() {
+  if (preso) return Promise.resolve(true);
+  if (S.pos !== "auto") return trava(S.pos === "deitado" ? "landscape" : "portrait");
+  return trava(temSensor ? (lado || (deitado() ? "landscape" : "portrait")) : "any");
+}
+function segura() { if (!preso && screen.orientation) presoEm = screen.orientation.type; preso = true; if (presoEm) trava(presoEm); }
+function solta() { preso = false; if (aberto) { posiciona(); girou(); } }
+function girou() {
+  arruma();
+  clearTimeout(girou.t);
+  if (!aberto || preso || deitado() === camDeitada) return;
+  $("toast").style.display = "none";
+  girou.t = setTimeout(() => {
+    reabrindo = reabrindo.then(async () => { if (!preso && deitado() !== camDeitada) { await safeOpen(); syncUI(); } });
+  }, 250);
+}
+addEventListener("resize", girou);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", girou);
+/* entrar ou sair da tela cheia derruba a trava do Chrome: põe de novo */
+document.addEventListener("fullscreenchange", () => { travada = ""; if (preso) segura(); else if (aberto) posiciona(); });
+addEventListener("devicemotion", e => {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x == null || g.y == null) return;
+  temSensor = true;
+  const x = Math.abs(g.x), y = Math.abs(g.y), l = x > 6 && x > y * 1.5 ? "landscape" : y > 6 && y > x * 1.5 ? "portrait" : "";
+  if (!l || l === lado) { ladoNovo = ""; return; }
+  if (l !== ladoNovo) { ladoNovo = l; ladoDesde = performance.now(); return; }
+  if (performance.now() - ladoDesde < 300) return;
+  lado = l; ladoNovo = "";
+  if (aberto && S.pos === "auto") posiciona();
+});
 
 /* ---------- câmera ---------- */
 function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; vtrack = null; }
 function videoConstraints() {
   const [a, b] = RES[S.res];
   const v = {frameRate: {ideal: +S.fps}, zoom: true};
-  if (S.crop === "portrait") { v.width = {ideal: b}; v.height = {ideal: a}; }
+  if (S.crop === "portrait" && !deitado()) { v.width = {ideal: b}; v.height = {ideal: a}; }
   else { v.width = {ideal: a}; v.height = {ideal: b}; v.resizeMode = "none"; }
   if (S.cam) v.deviceId = {exact: S.cam}; else v.facingMode = S.face;
   return v;
 }
 async function openCam() {
-  stopStream();
+  stopStream(); camDeitada = deitado();
   const audio = {echoCancellation: S.ns, noiseSuppression: S.ns, autoGainControl: S.ns, sampleRate: {ideal: 48000}, channelCount: {ideal: +S.ch}};
   if (S.mic) audio.deviceId = {exact: S.mic};
   try {
@@ -380,20 +458,19 @@ function describe() {
   $("caminfo").textContent = "Agora: " + txt + (vtrack.label ? " · " + vtrack.label : "");
   $("caminfo2").textContent = txt;
   const portraitScreen = innerHeight > innerWidth;
-  if (portraitScreen && s.width > s.height && S.crop === "none" && !describe.warned) {
+  if (portraitScreen && !camDeitada && s.width > s.height && S.crop === "none" && !describe.warned) {
     describe.warned = true;
     toast("A câmera tá mandando a imagem deitada. Se o vídeo sair deitado, muda o Corte pra \"Retrato forçado\".", 5000);
   }
 }
 function layoutOverlay() {
-  const v = $("cam"), ov = $("ov");
-  const vw = v.videoWidth || 9, vh = v.videoHeight || 16, W = innerWidth, H = innerHeight;
+  const v = $("cam"), ov = $("ov"), q = v.getBoundingClientRect();
+  const vw = v.videoWidth || 9, vh = v.videoHeight || 16, W = q.width, H = q.height;
   const k = S.fit === "cover" ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh);
   const w = vw * k, h = vh * k;
-  Object.assign(ov.style, {left: (W - w) / 2 + "px", top: (H - h) / 2 + "px", width: w + "px", height: h + "px"});
+  Object.assign(ov.style, {left: q.left + (W - w) / 2 + "px", top: q.top + (H - h) / 2 + "px", width: w + "px", height: h + "px"});
 }
-$("cam").addEventListener("loadedmetadata", () => { layoutOverlay(); describe(); });
-addEventListener("resize", layoutOverlay);
+["loadedmetadata", "resize"].forEach(n => $("cam").addEventListener(n, () => { layoutOverlay(); describe(); }));
 
 /* ---------- controles PRO (só o que a câmera libera) ---------- */
 async function adv(obj) {
@@ -629,9 +706,12 @@ function finishTake() {
   const stamp = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes());
   const s = vtrack ? vtrack.getSettings() : {};
   const take = {n, blob, ext, url: URL.createObjectURL(blob), name: "take-" + n + "-" + stamp + "." + ext, secs: (Date.now() - recStart) / 1000, saved: false, dims: (s.width || "?") + "×" + (s.height || "?")};
-  takes.push(take); showReview(take);
+  takes.push(take); showReview(take); solta();
 }
-$("recbtn").onclick = () => { if (rec && rec.state === "recording") { stopRec(); return; } countdown(+S.cd, startRec); };
+$("recbtn").onclick = () => {
+  if (rec && rec.state === "recording") { stopRec(); return; }
+  segura(); countdown(+S.cd, () => { try { startRec(); } finally { if (!rec || rec.state !== "recording") solta(); } });
+};
 
 /* ---------- revisão ---------- */
 function showReview(t) {
@@ -673,6 +753,10 @@ $("prompton").onchange = e => { S.prompt = e.target.checked; save(); applyLook()
 $("mirror").onchange = e => { S.mirror = e.target.checked; save(); $("cam").classList.toggle("mirror", S.mirror && (vtrack && (vtrack.getSettings().facingMode || S.face) === "user")); };
 [["g_grid","grid"],["g_safe","safe"],["g_lvl","lvl"],["g_info","info"]].forEach(([id,k]) => $(id).onchange = e => { S[k] = e.target.checked; save(); applyLook(); });
 const reopen = (k, v) => async () => { S[k] = v; save(); syncUI(); await safeOpen(); };
+document.querySelectorAll("[data-pos]").forEach(b => b.onclick = async () => {
+  S.pos = b.dataset.pos; save(); syncUI(); await telaCheia();
+  if (!await posiciona()) toast("O navegador não deixou virar a tela. Liga a rotação automática do celular.", 4000);
+});
 document.querySelectorAll("[data-res]").forEach(b => b.onclick = reopen("res", b.dataset.res));
 document.querySelectorAll("[data-crop]").forEach(b => b.onclick = reopen("crop", b.dataset.crop));
 document.querySelectorAll("[data-fps]").forEach(b => b.onclick = reopen("fps", +b.dataset.fps));
@@ -696,8 +780,8 @@ $("go").onclick = async () => {
   }
   try {
     await openCam(); applyLook();
-    $("start").hidden = true;
-    try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({navigationUI: "hide"}); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+    $("start").hidden = true; aberto = true;
+    await telaCheia(); await posiciona(); girou();
   } catch (e) {
     $("starterr").hidden = false;
     $("starterr").textContent = e.name === "NotAllowedError" ? "O Chrome bloqueou câmera ou microfone. Toca no cadeado ao lado do endereço → Permissões → libera os dois." : "Erro: " + (e.message || e.name);
