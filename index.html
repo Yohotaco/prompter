@@ -61,7 +61,7 @@ body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
   <div id="lvl3" hidden><i></i></div>
   <div id="ring"></div>
 </div>
-<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v7</div></div>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v8</div></div>
 
 <style>
 #zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
@@ -245,51 +245,116 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
 
 <script>
 {
-const SCRIPT_V = "2026-12-28-estudar-ia-longo-v1";
-const DEFAULT_SCRIPT = `(CENA 5: Prova 1 aberta, Prova 2 dobrada)
-Essa prova eu fiz sem estudar nada.
-Tirei [NOTA 1] de 5.
+const SCRIPT_V = "2026-12-28-tecnologia-3-videos-v1";
+const DEFAULT_SCRIPT = `(VÍDEO 1: controle remoto na mão)
+Seu controle remoto tem uma luz
+que você nunca viu.
 
-Essa aqui eu fiz depois de estudar
-20 minutos com IA.
-E eu ainda não vi a nota.
+Aperta o botão: nada.
+Agora olha pela câmera do celular.
 (pausa)
 
-Eu vou abrir no final desse vídeo.
+Seu olho não enxerga.
+A câmera enxerga.
+É luz infravermelha.
 
-Só que antes, um aviso:
-quem estuda com IA do jeito normal
-pode ir PIOR na prova.
-Testaram isso com quase mil alunos.
+E ela não tá só acesa.
+Ela tá piscando.
+Cada botão pisca de um jeito,
+tipo código secreto.
+A TV lê as piscadas e obedece.
 
-Então hoje eu vou te mostrar 4 passos
-pra usar a IA sem cair nessa.
+Agora a parte útil.
+O controle parou? Não bate nele.
+Aponta pra câmera e aperta.
+Piscou: o controle tá bom.
+Não piscou: troca a pilha.
 
-(CENA 7: Prova 2 dobrada na mão)
-Fiz outra prova. E eu ainda não vi.
-3, 2, 1.
-(abre e reage uns 20 segundos)
+Manda pra quem dá tapa no controle.
+E me segue, que hoje ainda
+eu provo que o satélite
+não sabe onde você tá.
 
-(CENA 8: Prova 3 em branco na mão)
-(se tirou 3 ou mais:)
-De [NOTA 1] pra [NOTA 2],
-em 20 minutos.
+E antes de bater nele de novo, lembra:
 
-(se tirou menos de 3:)
-Não passei.
-Mas agora eu sei o que eu errei.
+(VÍDEO 2: começa apontando pro céu)
+O satélite não sabe onde você tá.
+E dá pra provar.
 
-Resumindo:
-faz a prova antes,
-proíbe a resposta,
-explica de volta
-e volta outro dia.
+Liguei o modo avião.
+Meu celular não fala com ninguém.
+E olha o mapa.
+(pausa)
+Ele ainda sabe onde eu tô.
 
-Agora é com você.
-Comenta a matéria que você mais odeia.
-A mais votada vira minha próxima prova.
+Como?
+O satélite só grita que horas são
+e onde ele tá, pra todo mundo.
+Seu celular escuta uns quatro,
+vê qual grito demorou mais
+e faz a conta sozinho.
 
-Se inscreve pra ver se eu passo.`;
+Só que tem um problema.
+Lá em cima, o relógio anda mais rápido.
+38 milionésimos de segundo por dia.
+Parece nada.
+Mas sem corrigir, seu mapa ia errar
+uns 10 quilômetros por dia.
+Quem explicou isso foi o Einstein,
+antes de existir satélite.
+
+Então quem sabe onde você tá?
+Os aplicativos que você deixou.
+Abre as permissões de localização
+e olha a lista.
+
+Manda pra quem se perde até com GPS.
+E me segue, que hoje à noite
+uma IA imita a minha voz
+pra minha mãe.
+
+E pode olhar pro céu tranquilo:
+
+(VÍDEO 3: sua mãe do lado, 2 áudios prontos)
+Se uma IA falar com a SUA voz,
+sua mãe percebe?
+A minha me conhece desde que eu nasci.
+
+Um desses áudios sou eu.
+O outro é uma IA.
+Joga junto.
+(toca o áudio 1 e o áudio 2)
+
+Mãe, qual sou eu?
+(ela pensa)
+
+Enquanto ela pensa:
+num estudo, botaram uma voz
+e a cópia dela lado a lado.
+Em 8 de cada 10 vezes,
+acharam que era a mesma pessoa.
+
+E aí, mãe?
+(ela responde)
+A IA era o primeiro!
+
+(se ela errou:)
+Ela errou. E ela sabia que era teste.
+Imagina num golpe.
+
+(se ela acertou:)
+Ela acertou. Mas ela sabia que era teste.
+Num golpe, ninguém avisa.
+
+Então faz isso hoje:
+combina uma palavra secreta
+com a sua família.
+Ligou pedindo dinheiro? Pede a palavra.
+Não sabe? Desliga.
+
+Manda pra sua mãe agora.
+E comenta quem eu testo na parte 2.
+Porque pensa bem:`;
 
 const RES = {"1080": [1920, 1080], wide: [1920, 1440], "720": [1280, 720], "2160": [3840, 2160]};
 const BITRATE = {n: 8e6, h: 16e6, m: 28e6};
@@ -305,7 +370,7 @@ const RANGES = [["fs","fs","fsv",v=>v+"px"],["spd","spd","spdv2",v=>v],["band","
 
 let stream = null, vtrack = null, caps = {}, actx = null, analyser = null, meterRaf = 0, meterSrc = null, meterSink = null;
 let rec = null, chunks = [], recStart = 0, recTimer = 0, takes = [], cur = null;
-let scrolling = false, sRaf = 0, sLast = 0, sAcc = 0, wakeLock = null;
+let inicio = 0, scrolling = false, sRaf = 0, sLast = 0, sAcc = 0, wakeLock = null;
 
 function toast(msg, ms) {
   const t = $("toast"); t.textContent = msg; t.style.display = "block";
@@ -632,6 +697,12 @@ function scrollTick(t) {
   sRaf = requestAnimationFrame(scrollTick);
 }
 function setScroll(on) { scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
+/* roteiro com mais de um vídeo: cada "(VÍDEO 1..." ou "(CENA 5..." é um começo, e a gravação parte do que está na tela */
+function comeco() {
+  const s = $("scroll"), topo = parseFloat(getComputedStyle($("text")).paddingTop);
+  const m = [...$("text").children].filter(p => /^\((VÍDEO|CENA) /i.test(p.textContent)).map(p => p.offsetTop - topo);
+  return m.filter(y => y <= s.scrollTop + S.fs * 2).pop() || 0;
+}
 /* arrastar o texto: 1 dedo em cima do texto OU na imagem da câmera. Toque rápido continua pausando/rolando. */
 let drag = null, justDragged = false;
 function dragStart(y) { drag = {y0: y, top0: $("scroll").scrollTop, was: scrolling, moved: false}; }
@@ -686,7 +757,7 @@ function startRec() {
   catch (e) { rec = new MediaRecorder(stream); }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = finishTake;
-  $("scroll").scrollTop = 0;
+  $("scroll").scrollTop = inicio = comeco();
   rec.start(1000); recStart = Date.now();
   document.body.classList.add("rec"); $("recbtn").setAttribute("aria-label", "Parar");
   $("recdot").textContent = "0:00";
@@ -734,7 +805,7 @@ $("share").onclick = async () => {
     try { await navigator.share({files: [file], title: cur.name}); cur.saved = true; showReview(cur); } catch (e) {}
   } else toast("Compartilhar não funcionou aqui. Usa Salvar no celular.", 3000);
 };
-$("again").onclick = () => { $("playback").pause(); $("review").hidden = true; $("scroll").scrollTop = 0; setScroll(false); };
+$("again").onclick = () => { $("playback").pause(); $("review").hidden = true; $("scroll").scrollTop = inicio; setScroll(false); };
 
 /* ---------- ajustes ---------- */
 function openSettings(tab) {
