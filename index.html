@@ -46,6 +46,9 @@ button.pri{background:var(--acc);color:#000;border:0}
 #text{padding:calc(env(safe-area-inset-top) + 14px) 20px 70vh;font-size:var(--fs);line-height:1.28;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.9);text-wrap:pretty}
 #text p{margin:0 0 .7em}
 #text p:first-child{color:var(--acc)}
+/* preparo de cada vídeo (o que segurar, a posição): parágrafo em que toda linha tá entre parênteses. Não é fala */
+#text p.dica{color:var(--acc);font-size:20px;line-height:1.25;font-weight:700}
+#text p.dica b{color:#fff;font-weight:800}
 #line{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);height:0;border-top:2px solid rgba(166,207,60,.55);pointer-events:none}
 body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
 #paused{position:absolute;right:10px;bottom:8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
@@ -61,7 +64,7 @@ body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
   <div id="lvl3" hidden><i></i></div>
   <div id="ring"></div>
 </div>
-<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v8</div></div>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v9</div></div>
 
 <style>
 #zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
@@ -209,7 +212,7 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
     <label class="tog">Teleprompter ligado <input type="checkbox" id="prompton"></label>
     <h2>Roteiro</h2>
     <textarea id="script" spellcheck="false" aria-label="Roteiro"></textarea>
-    <p class="note">Linha em branco separa parágrafos. O primeiro (o gancho) fica verde.</p>
+    <p class="note">Linha em branco separa parágrafos. O primeiro (o gancho) fica verde. Parágrafo só com linhas (entre parênteses) é preparo: aparece menor, e a gravação pula direto pra fala.</p>
     <h2>Aparência</h2>
     <div class="rng"><span>Tamanho</span><input type="range" id="fs" min="20" max="60" step="1"><output id="fsv"></output></div>
     <div class="rng"><span>Velocidade</span><input type="range" id="spd" min="1" max="12" step="1"><output id="spdv2"></output></div>
@@ -245,8 +248,20 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
 
 <script>
 {
-const SCRIPT_V = "2027-01-01-ia-30-historias-v1";
-const DEFAULT_SCRIPT = `(VÍDEO 1: capivara)
+const SCRIPT_V = "2027-01-01-ia-30-gancho-v2";
+const DEFAULT_SCRIPT = `(ANTES DE COMEÇAR)
+(DO SEU LADO: xícara suja de café, um ovo, um garfo, outro celular desligado, canetinha e 6 folhas limpas, sem nome nem escola)
+(ESCREVE: uma palavra bem grande em cada folha. PRESIDENTE, SEM NOTA, DESCONTO, MADAGASCAR e CAEVI. A última fica em branco)
+(ONDE FICAR: sentado, de frente pra câmera. O seu cabelo fica um dedo embaixo deste texto. Depois deixa o celular parado aí)
+(COMO GRAVAR: lê o verde e aperta gravar. No 3, 2, 1, faz a posição, com o microfone no colo. Fica parado e calado uns 3 segundos. O texto começa a subir, aí você pega o microfone e lê)
+(ERROU: fala peraí, puxa o texto pra baixo e repete a frase)
+(ACABOU: apareceu o verde de novo, aperta parar, salva e arrasta pro próximo vídeo)
+
+(VÍDEO 1: capivara)
+(SEGURA: nada)
+(POSIÇÃO: aponta um dedo pro alto e olha pra lá, sério)
+(NA EDIÇÃO: a capivara no buraco, bem onde você aponta)
+
 Tinha um buraco enorme na rua e ninguém arrumava.
 Aí botaram uma capivara deitada nele, e o prefeito apareceu.
 
@@ -260,7 +275,11 @@ Pode ser que já tava mesmo.
 Só sei que taparam o buraco.
 
 (VÍDEO 2: borra do café)
-Uma mulher pediu o divórcio depois de doze anos de casada, porque o ChatGPT leu a borra do café e falou que o marido tava traindo.
+(SEGURA: a xícara suja)
+(POSIÇÃO: mostra o fundo sujo da xícara pra câmera, do lado do rosto)
+(NA EDIÇÃO: um zoom na sujeira)
+
+O ChatGPT olhou a xícara de café do marido dela, e viu outra mulher lá dentro.
 
 Na Grécia tem gente que lê o futuro na borra do café, e agora o povo manda a foto pro ChatGPT ler.
 Ela quis mandar as duas xícaras, a dela e a do marido, só pra dar risada.
@@ -275,6 +294,10 @@ Quem contou isso na televisão foi o marido.
 E levou o advogado dele junto, pra falar que ChatGPT não vale como prova.
 
 (VÍDEO 3: gerente do café)
+(SEGURA: o ovo)
+(POSIÇÃO: ovo em pé entre dois dedos, do lado do rosto. Sério)
+(NA EDIÇÃO: a parede atrás de você enche de ovo)
+
 Botaram uma IA pra ser gerente de um café de verdade, e na primeira semana ela comprou cento e vinte ovos.
 O café não tem fogão.
 
@@ -289,6 +312,10 @@ O café continuava aberto, só que quase sem comida.
 Foi tanta comida pro lixo que ela parou de comprar.
 
 (VÍDEO 4: merendeira)
+(SEGURA: a folha PRESIDENTE)
+(POSIÇÃO: folha embaixo do queixo, igual crachá. Sério)
+(NA EDIÇÃO: escrito em cima da folha: emprego atual)
+
 Uma moça de Pernambuco foi procurar emprego, e no computador tava escrito que ela já tinha um.
 Ela era presidente da República.
 
@@ -306,6 +333,10 @@ Já aconteceu até em lavanderia.
 E pra consertar, mandaram ela ir na prefeitura, pedir pra deixar de ser presidente.
 
 (VÍDEO 5: pedreiro)
+(SEGURA: o outro celular)
+(POSIÇÃO: mostra a tela do celular pra câmera, igual quem procura alguém na rua)
+(NA EDIÇÃO: a foto de uma moça de chapéu no celular)
+
 Um pedreiro do Maranhão vendeu as coisas dele e viajou dois mil quilômetros de ônibus atrás de uma moça que ele viu no celular.
 
 Ela se chamava Jéssica, tinha uma fazenda em Minas, e falava nos vídeos que procurava um homem pra morar com ela, e que ele não ia precisar trabalhar nunca mais.
@@ -321,6 +352,10 @@ Ela mora na casa da irmã dele, também se chama Jéssica, e é uma gata de verd
 Os dois já fizeram até propaganda de pet shop.
 
 (VÍDEO 6: festa junina)
+(SEGURA: a folha em branco)
+(POSIÇÃO: finge que lê a folha, na altura do peito, bem sério, igual discurso)
+(NA EDIÇÃO: bandeirinhas de festa junina em cima)
+
 Um rapaz foi fazer um discurso na festa junina, e leu no microfone até o recado do ChatGPT.
 
 Foi no interior de Goiás.
@@ -332,8 +367,12 @@ O povo caiu na risada, e um amigo dele tava filmando.
 Depois ele contou que não tinha lido o texto antes.
 
 (VÍDEO 7: mãe, acorda)
-O Instagram pagou cento e trinta mil reais pra um menino mineiro de quatorze anos.
-Ele acordou a mãe pra contar, e ela achou que era brincadeira.
+(SEGURA: nada)
+(POSIÇÃO: deita a cabeça nas mãos e fecha o olho, como quem tá dormindo)
+(NA EDIÇÃO: tudo escuro e alguém chamando: mãe, mãe, mãe)
+
+Mãe, acorda, o Instagram me pagou cento e trinta mil reais.
+Foi mais ou menos assim que um menino mineiro de quatorze anos acordou a mãe dele, e ela achou que era brincadeira.
 
 Ele tinha achado um defeito no Instagram, que dava pra entrar na conta dos outros.
 Ele podia ter usado isso, mas mandou um e-mail avisando, e em dois dias consertaram.
@@ -345,6 +384,10 @@ Dessa vez ele tava torcendo pra vir uns dois mil e pouco.
 E pensar que com nove anos ele tinha pedido um curso de programação pra mãe, e ela falou que era muito cedo.
 
 (VÍDEO 8: vovó do tricô)
+(SEGURA: o outro celular)
+(POSIÇÃO: celular na orelha, olhando pro teto, cansado de esperar)
+(NA EDIÇÃO: o tempo da ligação chegando em 40 minutos)
+
 Tem golpista que já ficou quarenta minutos no telefone tentando roubar uma vovó, e a vovó era uma IA.
 
 Golpista usa umas listas de telefone pra achar gente pra enganar.
@@ -360,6 +403,10 @@ Teve um golpista que perdeu a paciência e mandou ela parar de chamar ele de que
 E ela: tá bom, querido.
 
 (VÍDEO 9: barata)
+(SEGURA: nada)
+(POSIÇÃO: junta a ponta de dois dedos do lado do rosto, como quem segura um fio. Olha pros dedos)
+(NA EDIÇÃO: uma barata pendurada nos seus dedos)
+
 A cliente mandou a foto de uma barata em cima da pizza, e os donos da pizzaria foram na casa dela buscar a barata.
 
 Quem conta isso é a dona.
@@ -374,6 +421,10 @@ No fim ela desistiu do dinheiro de volta e pagou a pizza inteira.
 E agora eles filmam os pedidos antes de sair.
 
 (VÍDEO 10: professor)
+(SEGURA: a folha SEM NOTA)
+(POSIÇÃO: estica a folha pra câmera, embaixo do rosto, igual professor entregando trabalho)
+(NA EDIÇÃO: em cima, a pergunta: quem fez isso?)
+
 Um professor ia deixar a turma inteira sem nota, porque o próprio ChatGPT falou que tinha feito os trabalhos.
 
 Ele ia colando os trabalhos no ChatGPT, um por um, e perguntando.
@@ -390,6 +441,10 @@ Só que um desconhecido pegou o e-mail que o professor mandou dando bronca na tu
 E o ChatGPT: fui eu.
 
 (VÍDEO 11: bolinha do zap)
+(SEGURA: nada)
+(POSIÇÃO: mão do lado do rosto, como se segurasse uma laranja)
+(NA EDIÇÃO: a bolinha do WhatsApp na sua mão)
+
 Aquela bolinha de IA que apareceu no seu WhatsApp não dá pra tirar.
 Eu fui ver se ela lê as suas conversas.
 
@@ -403,6 +458,10 @@ Dá pra proibir a bolinha no grupo, o botão tá aqui na tela.
 Só que quem consegue é o administrador.
 
 (VÍDEO 12: craques)
+(SEGURA: nada)
+(POSIÇÃO: um braço aberto pro lado, igual foto com amigo. Sorri)
+(NA EDIÇÃO: uma senhora debaixo do seu braço)
+
 Um menino de oito anos pediu pro ChatGPT uma foto dele com os melhores jogadores do mundo, e no meio deles apareceu uma senhora.
 
 Ele tinha feito a lista certinha.
@@ -416,6 +475,10 @@ E ele, sério: era pra ser o Vozinha, mãe.
 O goleiro.
 
 (VÍDEO 13: preso)
+(SEGURA: a folha DESCONTO)
+(POSIÇÃO: folha embaixo do queixo, sério, igual foto de preso)
+(NA EDIÇÃO: risco de medir altura na parede)
+
 No Dia da Mentira o dono de um bar fez uma foto dele sendo preso, com IA.
 No outro dia a polícia foi no bar e levou ele de verdade.
 
@@ -429,6 +492,10 @@ Ele explicou que era só um meme de primeiro de abril, e foi levado do mesmo jei
 Deu depoimento, soltaram ele, e a polícia continuou investigando, por causa da farda.
 
 (VÍDEO 14: congelador)
+(SEGURA: o outro celular)
+(POSIÇÃO: celular em pé do lado do rosto, segurando pela parte de baixo. Olha pro celular)
+(NA EDIÇÃO: o celular vira um bloco de gelo)
+
 Um menino botava o celular no congelador pra conseguir programar.
 Ele não tinha computador.
 
@@ -444,6 +511,10 @@ Aí o próprio aplicativo foi atrás dele.
 Dois meses depois, com dezessete anos, ele já era programador de lá.
 
 (VÍDEO 15: tchau da avó)
+(SEGURA: nada)
+(POSIÇÃO: mão aberta dando tchau, só que parada. Sorriso de educado)
+(NA EDIÇÃO: um tchau em cima do outro, sem parar)
+
 Tem uma avó tentando dar tchau pro ChatGPT, e ela é educada demais pra conseguir.
 
 O neto botou ela pra conversar com o ChatGPT por voz, em espanhol, e ela tratou ele igual visita.
@@ -458,6 +529,10 @@ Ela só conseguiu sair quando falou que ia tirar um cochilo.
 E o ChatGPT: bom descanso.
 
 (VÍDEO 16: Madagascar)
+(SEGURA: a folha MADAGASCAR)
+(POSIÇÃO: tapa a boca com a folha, só o olho aparecendo)
+(NA EDIÇÃO: uma pergunta de prova em cima da cabeça)
+
 No meio da prova, do nada, o aluno escreveu Madagascar.
 E não foi só ele, foram trinta e dois.
 
@@ -470,6 +545,10 @@ Só que quem copia tudo e cola numa IA leva a frase escondida junto, e a IA obed
 A turma tinha trinta e cinco alunos, e ele tinha achado que ia pegar só uns dez.
 
 (VÍDEO 17: careca)
+(SEGURA: nada)
+(POSIÇÃO: aponta pro topo da sua cabeça, olhando pra câmera)
+(NA EDIÇÃO: um quadradinho na sua cabeça, escrito BOLA)
+
 Teve torcedor pedindo pra botarem uma peruca no bandeirinha, porque a câmera do jogo achava que a careca dele era a bola.
 
 Era na pandemia, todo mundo vendo de casa, e quem filmava o jogo era uma câmera com IA, que vai sozinha atrás da bola.
@@ -481,6 +560,10 @@ O pessoal perdeu até a jogada de um gol.
 O narrador teve que pedir desculpa no meio do jogo, e um torcedor reclamou que só viu a bola em metade do tempo.
 
 (VÍDEO 18: Alexa)
+(SEGURA: nada)
+(POSIÇÃO: mão do lado da boca, olhando pra cima, como quem chama o vizinho)
+(NA EDIÇÃO: as janelas de um prédio acendendo)
+
 Um cara foi na sacada do prédio e gritou: Alexa, tocar Raça Negra.
 E a do vizinho obedeceu.
 
@@ -493,6 +576,10 @@ Depois ele gritou de novo, pedindo outras músicas.
 E falou que só parava quando chegasse a multa.
 
 (VÍDEO 19: dinossauro)
+(SEGURA: nada)
+(POSIÇÃO: palma da mão pra cima, na frente do peito. Olha pra palma)
+(NA EDIÇÃO: um filhote de dinossauro em pé na sua mão)
+
 Filhote de dinossauro, quinhentos reais, aceita Pix.
 Um homem de Minas viu esse anúncio e quis um.
 
@@ -509,6 +596,10 @@ Quando a história rodou, apareceu outra pessoa contando que já tinha pedido um
 E o pai não deixou, porque bicho dá trabalho.
 
 (VÍDEO 20: padre)
+(SEGURA: a folha em branco)
+(POSIÇÃO: tapa o rosto inteiro com a folha. Conta até 3 na cabeça e abaixa)
+(NA EDIÇÃO: na folha, a cara errada do cartaz)
+
 Misericórdia, quem fez essa desgraceira?
 Foi isso que o padre Fábio de Melo escreveu quando viu o cartaz do show dele.
 
@@ -524,6 +615,10 @@ Trocaram por um cartaz com foto de verdade, e teve gente falando que esse també
 Ele foi, fez o show, e falou que aquele cartaz foi a melhor coisa que aconteceu, porque todo mundo ficou sabendo da festa.
 
 (VÍDEO 21: repolho)
+(SEGURA: o garfo)
+(POSIÇÃO: garfo a um palmo da boca, boca fechada, rosto virado pro outro lado)
+(NA EDIÇÃO: comida no garfo e luz de polícia na parede)
+
 A criança não queria comer, foi reclamar da mãe pra uma IA, e a polícia bateu na porta.
 
 Isso foi na Coreia, e a comida era um repolho apimentado, que lá vai na mesa todo dia, igual feijão aqui.
@@ -536,6 +631,10 @@ O pai e a mãe não sabiam de nada quando abriram a porta.
 Os policiais ouviram a história, viram que era tudo por causa do repolho, e foram embora.
 
 (VÍDEO 22: cachorra)
+(SEGURA: o outro celular)
+(POSIÇÃO: celular do lado do rosto, com a tela pra câmera. Olha pro celular)
+(NA EDIÇÃO: a cachorra na foto do celular, e aí ela some)
+
 A cachorra sumiu, e um homem mandou pra dona uma foto da cachorra dentro do carro dele.
 Só que a cachorra não tava com ele.
 
@@ -553,6 +652,10 @@ Ela tava numa oficina que conserta banco de carro, escondida debaixo dos bancos.
 O moço da oficina deu comida, mandou um vídeo, e no vídeo era a cachorra mesmo.
 
 (VÍDEO 23: noiva)
+(SEGURA: nada)
+(POSIÇÃO: encosta na cadeira com as mãos atrás da cabeça, folgado)
+(NA EDIÇÃO: um monte de conversa se escrevendo sozinha)
+
 Esse programador botou um robô pra conversar com as mulheres no lugar dele, e saiu noivo.
 
 Ele é da Rússia, e tinha cansado de repetir a mesma conversa em aplicativo de namoro.
@@ -569,6 +672,10 @@ Aí um dia o robô falou: pede ela em casamento.
 Ele foi lá e pediu, ela falou sim, e só depois ele contou de quem foi a ideia.
 
 (VÍDEO 24: Caevi)
+(SEGURA: a folha CAEVI)
+(POSIÇÃO: mostra a folha pra câmera, embaixo do queixo. Olha pra folha)
+(NA EDIÇÃO: escrito em cima da folha: nome do bebê)
+
 O ChatGPT inventou o nome do bebê, e o cartório não quis registrar.
 
 O casal é de Belo Horizonte, e pediu umas ideias de nome bem diferente.
@@ -583,6 +690,10 @@ O caso foi pro juiz, e ele pediu uma carta da mãe, escrita à mão, falando que
 Aí o juiz deixou, e com nove dias de vida o bebê virou Caevi no papel.
 
 (VÍDEO 25: menino perdido)
+(SEGURA: nada)
+(POSIÇÃO: mão atrás da orelha, olhando pra câmera, como quem não entendeu)
+(NA EDIÇÃO: um balão falando francês)
+
 Os policiais acharam um menino perdido, e ninguém entendia uma palavra do que ele falava.
 Aí um deles abriu o ChatGPT.
 
@@ -598,6 +709,10 @@ Quando viu a casa dele, abriu a porta antes do carro parar.
 Os pais nem tinham voltado ainda, e ele já tava em casa.
 
 (VÍDEO 26: vídeo de gato)
+(SEGURA: a xícara)
+(POSIÇÃO: encosta na cadeira e olha pra cima, como quem vê televisão)
+(NA EDIÇÃO: um filme antigo de gato em cima da sua cabeça)
+
 Esse programador pagava os outros pra trabalhar no lugar dele, e ficava na mesa vendo vídeo de gato.
 O chefe achava que ele era o melhor do prédio.
 
@@ -614,6 +729,10 @@ Mandaram ele embora.
 E quando a história saiu, um monte de empresa ligou querendo saber se o cara era funcionário delas.
 
 (VÍDEO 27: segredo)
+(SEGURA: nada)
+(POSIÇÃO: dedo na frente da boca, pedindo silêncio, olhando pra câmera)
+(NA EDIÇÃO: alguém atrás de você, espiando)
+
 Tem gente que ganha por hora pra ficar lendo conversa do ChatGPT.
 
 Quem paga é a própria empresa do ChatGPT.
@@ -631,6 +750,10 @@ Perguntaram pra um desses leitores se o povo sabe que tem gente lendo.
 Ele falou que não.
 
 (VÍDEO 28: onça)
+(SEGURA: nada)
+(POSIÇÃO: aponta o dedão pra trás, por cima do ombro, sem virar. Sério)
+(NA EDIÇÃO: a onça atrás de você)
+
 Em Mato Grosso teve gente que faltou no trabalho com medo de uma onça, e a onça era um gato.
 
 O dono de uma oficina tinha uma câmera no pátio, e uma noite ela apitou.
@@ -644,6 +767,10 @@ Quando viu que o povo tava levando a sério, ele apagou a foto.
 Mas pro pessoal da firma da frente, que também acreditou, ele não falou nada.
 
 (VÍDEO 29: estádio)
+(SEGURA: nada)
+(POSIÇÃO: parado, sério, olhando reto pra câmera. Não mexe nada)
+(NA EDIÇÃO: um quadrado vermelho fecha no seu rosto)
+
 Um rapaz tava no estádio vendo a final com o irmão mais novo, e a polícia levou ele embora, porque uma câmera achou que ele era outro homem.
 
 Chegaram cinco policiais, mandaram ele botar as mãos pra trás, e atravessaram o campo com ele, com a torcida inteira olhando.
@@ -659,6 +786,10 @@ Depois disso o governo mandou parar de usar câmera que reconhece rosto, e ele e
 No processo tá escrito que ele se assusta toda vez que ouve uma sirene.
 
 (VÍDEO 30: Titu)
+(SEGURA: a folha em branco, dobrada em 4)
+(POSIÇÃO: perto do rosto, como uma foto que só você tá vendo. Olha quieto)
+(NA EDIÇÃO: nada)
+
 Esse senhor passou anos procurando a mãe.
 Aí um dia ele perguntou dela pro ChatGPT.
 
@@ -697,11 +828,14 @@ function toast(msg, ms) {
 }
 function setOn(sel, attr, val) { document.querySelectorAll(sel).forEach(b => b.classList.toggle("on", String(b.getAttribute(attr)) === String(val))); }
 
+const preparo = p => p.split("\n").every(l => /^\(.*\)$/.test(l.trim()));
 function applyLook() {
   const r = document.documentElement.style;
   r.setProperty("--fs", S.fs + "px"); r.setProperty("--band", S.band + "vh"); r.setProperty("--op", S.op / 100);
   $("spdv2").textContent = S.spd;
-  $("text").innerHTML = S.script.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
+  $("text").innerHTML = S.script.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => preparo(p)
+    ? '<p class="dica">' + p.split("\n").map(l => esc(l.trim()).replace(/^\(([A-ZÀ-Ú][A-ZÀ-Ú0-9 ]+)(?=[:)])/, "(<b>$1</b>")).join("<br>") + "</p>"
+    : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
   document.body.classList.toggle("noprompt", !S.prompt);
   $("cam").classList.toggle("fill", S.fit === "cover");
   $("grid").hidden = !S.grid; $("lvl3").hidden = !S.lvl; $("caminfo2").hidden = !S.info;
@@ -1015,20 +1149,31 @@ function scrollTick(t) {
   if (sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2) { setScroll(false); return; }
   sRaf = requestAnimationFrame(scrollTick);
 }
-function setScroll(on) { scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
+function setScroll(on) { clearTimeout(espera); espera = 0; $("paused").textContent = AVISO; scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
 /* roteiro com mais de um vídeo: cada "(VÍDEO 1..." ou "(CENA 5..." é um começo, e a gravação parte do que está na tela */
 function comeco() {
   const s = $("scroll"), topo = parseFloat(getComputedStyle($("text")).paddingTop);
   const m = [...$("text").children].filter(p => /^\((VÍDEO|CENA) /i.test(p.textContent)).map(p => p.offsetTop - topo);
   return m.filter(y => y <= s.scrollTop + S.fs * 2).pop() || 0;
 }
+/* se o vídeo tem preparo, a gravação pula ele: a fala já aparece e o texto espera POSE segundos sem andar, que é o tempo
+   de ficar na posição. Quando começa a subir, é hora de falar (e ainda leva FOLGA segundos pra primeira linha chegar no alto).
+   Sem preparo, começa no "(VÍDEO 1..." e já sobe, como sempre */
+const POSE = 3, FOLGA = 1.8, AVISO = $("paused").textContent;
+let espera = 0;
+function comecoDaFala() {
+  const topo = parseFloat(getComputedStyle($("text")).paddingTop), y = comeco();
+  const p = [...$("text").children].find(p => p.offsetTop - topo >= y && !p.classList.contains("dica"));
+  const h = p ? p.offsetTop - topo : y;
+  return h > y ? Math.max(y, h - FOLGA * (14 + S.spd * 9)) : y;
+}
 /* arrastar o texto: 1 dedo em cima do texto OU na imagem da câmera. Toque rápido continua pausando/rolando. */
 let drag = null, justDragged = false;
-function dragStart(y) { drag = {y0: y, top0: $("scroll").scrollTop, was: scrolling, moved: false}; }
+function dragStart(y) { drag = {y0: y, top0: $("scroll").scrollTop, was: scrolling || !!espera, moved: false}; }
 function dragMove(y) {
   if (!drag) return false;
   const dy = y - drag.y0;
-  if (!drag.moved && Math.abs(dy) > 8) { drag.moved = true; drag.y0 = y; drag.top0 = $("scroll").scrollTop; if (scrolling) { scrolling = false; cancelAnimationFrame(sRaf); } document.body.classList.add("dragging"); return true; }
+  if (!drag.moved && Math.abs(dy) > 8) { drag.moved = true; clearTimeout(espera); drag.y0 = y; drag.top0 = $("scroll").scrollTop; if (scrolling) { scrolling = false; cancelAnimationFrame(sRaf); } document.body.classList.add("dragging"); return true; }
   if (drag.moved) { $("scroll").scrollTop = drag.top0 - (y - drag.y0) * 1.4; return true; }
   return false;
 }
@@ -1076,12 +1221,14 @@ function startRec() {
   catch (e) { rec = new MediaRecorder(stream); }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = finishTake;
-  $("scroll").scrollTop = inicio = comeco();
+  const fala = comecoDaFala(); inicio = comeco(); $("scroll").scrollTop = fala;
   rec.start(1000); recStart = Date.now();
   document.body.classList.add("rec"); $("recbtn").setAttribute("aria-label", "Parar");
   $("recdot").textContent = "0:00";
   recTimer = setInterval(() => $("recdot").textContent = fmt((Date.now() - recStart) / 1000), 250);
-  lockScreen(); if (S.prompt) setScroll(true);
+  lockScreen();
+  if (S.prompt && fala > inicio) { $("paused").textContent = "FICA PARADO NA POSIÇÃO · JÁ JÁ O TEXTO SOBE"; espera = setTimeout(() => setScroll(true), POSE * 1000); }
+  else if (S.prompt) setScroll(true);
 }
 function stopRec() {
   if (!rec || rec.state === "inactive") return;
@@ -1100,6 +1247,7 @@ function finishTake() {
 }
 $("recbtn").onclick = () => {
   if (rec && rec.state === "recording") { stopRec(); return; }
+  setScroll(false); $("scroll").scrollTop = comecoDaFala();
   segura(); countdown(+S.cd, () => { try { startRec(); } finally { if (!rec || rec.state !== "recording") solta(); } });
 };
 
