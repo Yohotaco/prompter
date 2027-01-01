@@ -51,7 +51,7 @@ button.pri{background:var(--acc);color:#000;border:0}
 #text p.dica b{color:#fff;font-weight:800}
 #line{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);height:0;border-top:2px solid rgba(166,207,60,.55);pointer-events:none}
 body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
-#paused{position:absolute;right:10px;bottom:8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
+#paused{position:absolute;right:10px;bottom:8px;white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:.06em;color:#000;background:var(--acc);border-radius:8px;padding:4px 8px}
 </style>
 <video id="cam" playsinline muted autoplay></video>
 <div id="ov">
@@ -64,7 +64,7 @@ body.dragging #line{border-top-color:var(--acc);border-top-width:3px}
   <div id="lvl3" hidden><i></i></div>
   <div id="ring"></div>
 </div>
-<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">PARADO · TOCA PRA ROLAR · ARRASTA PRA MUDAR · v9</div></div>
+<div id="band"><div id="scroll"><div id="text"></div></div><div id="line"></div><div id="paused">TOCA PRA ROLAR · ARRASTA PRA MUDAR · v10</div></div>
 
 <style>
 #zoombar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:3;display:flex;justify-content:center;gap:8px;pointer-events:none}
@@ -248,14 +248,14 @@ textarea{min-height:220px;line-height:1.45;resize:vertical}
 
 <script>
 {
-const SCRIPT_V = "2027-01-01-ia-30-gancho-v2";
+const SCRIPT_V = "2027-01-01-ia-30-gancho-v3";
 const DEFAULT_SCRIPT = `(ANTES DE COMEÇAR)
 (DO SEU LADO: xícara suja de café, um ovo, um garfo, outro celular desligado, canetinha e 6 folhas limpas, sem nome nem escola)
 (ESCREVE: uma palavra bem grande em cada folha. PRESIDENTE, SEM NOTA, DESCONTO, MADAGASCAR e CAEVI. A última fica em branco)
 (ONDE FICAR: sentado, de frente pra câmera. O seu cabelo fica um dedo embaixo deste texto. Depois deixa o celular parado aí)
 (COMO GRAVAR: lê o verde e aperta gravar. No 3, 2, 1, faz a posição, com o microfone no colo. Fica parado e calado uns 3 segundos. O texto começa a subir, aí você pega o microfone e lê)
 (ERROU: fala peraí, puxa o texto pra baixo e repete a frase)
-(ACABOU: apareceu o verde de novo, aperta parar, salva e arrasta pro próximo vídeo)
+(ACABOU: leu a última linha branca, espera um segundo e aperta parar. Salva e toca em Próximo vídeo)
 
 (VÍDEO 1: capivara)
 (SEGURA: nada)
@@ -814,8 +814,8 @@ const S = {script: DEFAULT_SCRIPT, spd: 5, fs: 34, band: 34, op: 55, face: "user
   fit: "contain", pos: "auto", mirror: true, mic: "", ns: false, ch: 2, q: "h", cd: 3, prompt: true, grid: false, safe: false, lvl: false, info: true, pro: {}};
 try { const old = JSON.parse(localStorage.getItem("prompter-v1") || "{}"); delete old.q; Object.assign(S, old, JSON.parse(localStorage.getItem("prompter-v2") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("prompter-v2", JSON.stringify(S)); } catch (e) {} };
-// roteiro novo publicado no repositório: entra sozinho uma vez (o anterior fica guardado em S.scriptAnterior)
-if (S.scriptV !== SCRIPT_V) { if (S.script && S.script !== DEFAULT_SCRIPT) S.scriptAnterior = S.script; S.script = DEFAULT_SCRIPT; S.scriptV = SCRIPT_V; save(); }
+// roteiro novo publicado no repositório: entra sozinho uma vez (os 5 últimos textos de antes ficam em S.guardados)
+if (S.scriptV !== SCRIPT_V) { if (S.script && S.script !== DEFAULT_SCRIPT) S.guardados = [...(S.guardados || [S.scriptAnterior].filter(Boolean)), S.script].slice(-5); S.script = DEFAULT_SCRIPT; S.scriptV = SCRIPT_V; save(); }
 const RANGES = [["fs","fs","fsv",v=>v+"px"],["spd","spd","spdv2",v=>v],["band","bandh","bandv",v=>v+"%"],["op","op","opv",v=>v+"%"]];
 
 let stream = null, vtrack = null, caps = {}, actx = null, analyser = null, meterRaf = 0, meterSrc = null, meterSink = null;
@@ -1151,21 +1151,28 @@ function scrollTick(t) {
 }
 function setScroll(on) { clearTimeout(espera); espera = 0; $("paused").textContent = AVISO; scrolling = on; $("paused").hidden = on; sLast = 0; sAcc = 0; cancelAnimationFrame(sRaf); if (on) sRaf = requestAnimationFrame(scrollTick); }
 /* roteiro com mais de um vídeo: cada "(VÍDEO 1..." ou "(CENA 5..." é um começo, e a gravação parte do que está na tela */
+const videos = () => { const topo = parseFloat(getComputedStyle($("text")).paddingTop);
+  return [...$("text").children].filter(p => /^\((VÍDEO|CENA) /i.test(p.textContent)).map(p => ({y: p.offsetTop - topo, h: p.offsetHeight, dica: p.classList.contains("dica")})); };
 function comeco() {
-  const s = $("scroll"), topo = parseFloat(getComputedStyle($("text")).paddingTop);
-  const m = [...$("text").children].filter(p => /^\((VÍDEO|CENA) /i.test(p.textContent)).map(p => p.offsetTop - topo);
-  return m.filter(y => y <= s.scrollTop + S.fs * 2).pop() || 0;
+  const s = $("scroll"), y = s.scrollTop, m = videos();
+  /* o vídeo do preparo que está aparecendo, mesmo que só um pedaço dele; senão, o último começo que passou */
+  const v = m.find(o => o.dica && o.y + o.h > y + 4 && o.y < y + s.clientHeight * .75) || m.filter(o => o.y <= y + S.fs * 2).pop();
+  return v ? v.y : 0;
 }
+/* lugar: o número do vídeo em que a pessoa está. Fica guardado, pra não voltar pro primeiro quando mexe nos ajustes ou fecha o app */
+const lugar = y => videos().findIndex(o => o.y === y);
+function vaiPro(i) { const o = videos()[i]; $("scroll").scrollTop = o ? o.y : 0; }
+function guarda(i) { S.lugar = {i, n: S.script.length}; save(); }
 /* se o vídeo tem preparo, a gravação pula ele: a fala já aparece e o texto espera POSE segundos sem andar, que é o tempo
    de ficar na posição. Quando começa a subir, é hora de falar (e ainda leva FOLGA segundos pra primeira linha chegar no alto).
    Sem preparo, começa no "(VÍDEO 1..." e já sobe, como sempre */
 const POSE = 3, FOLGA = 1.8, AVISO = $("paused").textContent;
-let espera = 0;
-function comecoDaFala() {
+let espera = 0, pronto = null;
+function alvo() {
   const topo = parseFloat(getComputedStyle($("text")).paddingTop), y = comeco();
   const p = [...$("text").children].find(p => p.offsetTop - topo >= y && !p.classList.contains("dica"));
-  const h = p ? p.offsetTop - topo : y;
-  return h > y ? Math.max(y, h - FOLGA * (14 + S.spd * 9)) : y;
+  const h = p ? p.offsetTop - topo : y, v = videos().filter(o => o.y <= h).pop();   /* gravando lá da abertura, o lugar é o vídeo 1 */
+  return {inicio: v ? v.y : y, fala: h > y ? Math.max(y, h - FOLGA * (14 + S.spd * 9)) : y};
 }
 /* arrastar o texto: 1 dedo em cima do texto OU na imagem da câmera. Toque rápido continua pausando/rolando. */
 let drag = null, justDragged = false;
@@ -1221,13 +1228,14 @@ function startRec() {
   catch (e) { rec = new MediaRecorder(stream); }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = finishTake;
-  const fala = comecoDaFala(); inicio = comeco(); $("scroll").scrollTop = fala;
+  const c = pronto && Math.abs($("scroll").scrollTop - pronto.onde) < 2 ? pronto : alvo(), fala = c.fala;
+  inicio = c.inicio; pronto = null; $("scroll").scrollTop = fala; if (lugar(inicio) >= 0) guarda(lugar(inicio));
   rec.start(1000); recStart = Date.now();
   document.body.classList.add("rec"); $("recbtn").setAttribute("aria-label", "Parar");
   $("recdot").textContent = "0:00";
   recTimer = setInterval(() => $("recdot").textContent = fmt((Date.now() - recStart) / 1000), 250);
   lockScreen();
-  if (S.prompt && fala > inicio) { $("paused").textContent = "FICA PARADO NA POSIÇÃO · JÁ JÁ O TEXTO SOBE"; espera = setTimeout(() => setScroll(true), POSE * 1000); }
+  if (S.prompt && fala > inicio) { $("paused").textContent = "FICA PARADO · JÁ JÁ O TEXTO SOBE"; espera = setTimeout(() => setScroll(true), POSE * 1000); }
   else if (S.prompt) setScroll(true);
 }
 function stopRec() {
@@ -1243,11 +1251,13 @@ function finishTake() {
   const stamp = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes());
   const s = vtrack ? vtrack.getSettings() : {};
   const take = {n, blob, ext, url: URL.createObjectURL(blob), name: "take-" + n + "-" + stamp + "." + ext, secs: (Date.now() - recStart) / 1000, saved: false, dims: (s.width || "?") + "×" + (s.height || "?")};
-  takes.push(take); showReview(take); solta();
+  takes.push(take);
+  takes.slice(0, -3).forEach(t => { if (t.saved && t.blob) { URL.revokeObjectURL(t.url); t.blob = null; } });
+  showReview(take); solta();
 }
 $("recbtn").onclick = () => {
   if (rec && rec.state === "recording") { stopRec(); return; }
-  setScroll(false); $("scroll").scrollTop = comecoDaFala();
+  setScroll(false); pronto = alvo(); $("scroll").scrollTop = pronto.fala; pronto.onde = $("scroll").scrollTop;
   segura(); countdown(+S.cd, () => { try { startRec(); } finally { if (!rec || rec.state !== "recording") solta(); } });
 };
 
@@ -1257,8 +1267,9 @@ function showReview(t) {
   $("revtitle").textContent = "Take " + t.n;
   $("playback").src = t.url;
   $("revinfo").textContent = fmt(t.secs) + " · " + t.dims + " · " + (t.blob.size / 1048576).toFixed(1) + " MB · ." + t.ext + (t.ext === "webm" ? " (se o editor não abrir, me manda que eu converto)" : "");
-  $("takes").innerHTML = takes.map(x => '<button data-take="' + x.n + '">Take ' + x.n + " · " + fmt(x.secs) + (x.saved ? " · salvo ✓" : "") + "</button>").join("");
+  $("takes").innerHTML = takes.filter(x => x.blob).map(x => '<button data-take="' + x.n + '">Take ' + x.n + " · " + fmt(x.secs) + (x.saved ? " · salvo ✓" : "") + "</button>").join("");
   document.querySelectorAll("[data-take]").forEach(b => b.onclick = () => showReview(takes[+b.dataset.take - 1]));
+  $("again").textContent = proximo() ? "Próximo vídeo" : "Gravar outro take";
   $("review").hidden = false;
 }
 $("save").onclick = () => {
@@ -1272,10 +1283,17 @@ $("share").onclick = async () => {
     try { await navigator.share({files: [file], title: cur.name}); cur.saved = true; showReview(cur); } catch (e) {}
   } else toast("Compartilhar não funcionou aqui. Usa Salvar no celular.", 3000);
 };
-$("again").onclick = () => { $("playback").pause(); $("review").hidden = true; $("scroll").scrollTop = inicio; setScroll(false); };
+const proximo = () => { const i = lugar(inicio), u = takes[takes.length - 1]; return u && u.saved && i >= 0 && i + 1 < videos().length ? i + 1 : 0; };
+$("again").onclick = () => {
+  $("playback").pause(); $("review").hidden = true; const i = proximo();
+  if (i) { vaiPro(i); guarda(i); } else $("scroll").scrollTop = inicio;
+  setScroll(false);
+};
 
 /* ---------- ajustes ---------- */
+let antes = null;
 function openSettings(tab) {
+  if ($("settings").hidden) antes = {i: lugar(comeco()), script: S.script};
   syncUI(); listDevices(); describe(); buildPro();
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== tab);
@@ -1284,7 +1302,7 @@ function openSettings(tab) {
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => openSettings(b.dataset.tab));
 $("setbtn").onclick = () => openSettings("cam");
 $("probtn").onclick = () => openSettings("pro");
-$("done").onclick = () => { applyLook(); $("scroll").scrollTop = 0; $("settings").hidden = true; };
+$("done").onclick = () => { applyLook(); $("settings").hidden = true; vaiPro(antes && antes.script === S.script ? antes.i : -1); };
 $("script").oninput = e => { S.script = e.target.value; save(); };
 RANGES.forEach(([k,id,o,f]) => $(id).oninput = e => { S[k] = +e.target.value; $(o).textContent = f(S[k]); save(); applyLook(); });
 $("prompton").onchange = e => { S.prompt = e.target.checked; save(); applyLook(); };
@@ -1320,6 +1338,7 @@ $("go").onclick = async () => {
     await openCam(); applyLook();
     $("start").hidden = true; aberto = true;
     await telaCheia(); await posiciona(); girou();
+    if (S.lugar && S.lugar.i > 0 && S.lugar.n === S.script.length) { vaiPro(S.lugar.i); toast("Voltei no vídeo em que você parou."); }
   } catch (e) {
     $("starterr").hidden = false;
     $("starterr").textContent = e.name === "NotAllowedError" ? "O Chrome bloqueou câmera ou microfone. Toca no cadeado ao lado do endereço → Permissões → libera os dois." : "Erro: " + (e.message || e.name);
